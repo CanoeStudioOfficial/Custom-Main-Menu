@@ -502,18 +502,18 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 		drawImageWithMode(mode, 0, 0, width, height);
 	}
 
-	protected void renderSkybox(int p_73971_1_, int p_73971_2_, float p_73971_3_)
+	protected void renderSkybox(int mouseX, int mouseY, float partialTicks)
 	{
 		this.mc.getFramebuffer().unbindFramebuffer();
 		GlStateManager.viewport(0, 0, 256, 256);
-		this.drawPanorama(p_73971_1_, p_73971_2_, p_73971_3_);
-		this.rotateAndBlurSkybox(p_73971_3_);
-		this.rotateAndBlurSkybox(p_73971_3_);
-		this.rotateAndBlurSkybox(p_73971_3_);
-		this.rotateAndBlurSkybox(p_73971_3_);
-		this.rotateAndBlurSkybox(p_73971_3_);
-		this.rotateAndBlurSkybox(p_73971_3_);
-		this.rotateAndBlurSkybox(p_73971_3_);
+		this.drawPanorama(mouseX, mouseY, partialTicks);
+		this.rotateAndBlurSkybox(partialTicks);
+		this.rotateAndBlurSkybox(partialTicks);
+		this.rotateAndBlurSkybox(partialTicks);
+		this.rotateAndBlurSkybox(partialTicks);
+		this.rotateAndBlurSkybox(partialTicks);
+		this.rotateAndBlurSkybox(partialTicks);
+		this.rotateAndBlurSkybox(partialTicks);
 		this.mc.getFramebuffer().bindFramebuffer(true);
 		GlStateManager.viewport(0, 0, this.mc.displayWidth, this.mc.displayHeight);
 		float f = this.width > this.height ? 120.0F / (float) this.width : 120.0F / (float) this.height;
@@ -531,7 +531,7 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 		tessellator.draw();
 	}
 
-	private void drawPanorama(int p_73970_1_, int p_73970_2_, float p_73970_3_)
+	private void drawPanorama(int mouseX, int mouseY, float partialTicks)
 	{
 		Tessellator tessellator = Tessellator.getInstance();
 		BufferBuilder vertexBuffer = tessellator.getBuffer();
@@ -645,7 +645,7 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 		}
 	}
 
-	private void rotateAndBlurSkybox(float p_73968_1_)
+	private void rotateAndBlurSkybox(float partialTicks)
 	{
 		this.mc.getTextureManager().bindTexture(this.field_110351_G);
 		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);

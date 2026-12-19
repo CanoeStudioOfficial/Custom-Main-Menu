@@ -1,20 +1,15 @@
 package lumien.custommainmenu.configuration;
 
 import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 
 import lumien.custommainmenu.CustomMainMenu;
 import lumien.custommainmenu.gui.GuiCustom;
 
-import org.apache.commons.io.IOUtils;
-
-import com.google.common.io.ByteStreams;
-import com.google.common.io.Files;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -42,27 +37,22 @@ public class ConfigurationLoader
 		File mainmenuConfig = new File(configFolder, "mainmenu.json");
 		if (!mainmenuConfig.exists())
 		{
-			InputStream input = null;
-
-			OutputStream output = null;
-			try
+			InputStream resource = getClass().getResourceAsStream("/assets/custommainmenu/mainmenu_default.json");
+			if (resource == null)
 			{
-				output = new FileOutputStream(mainmenuConfig);
-				input = getClass().getResourceAsStream("/assets/custommainmenu/mainmenu_default.json");
-				ByteStreams.copy(input, output);
+				resource = getClass().getResourceAsStream("/custommainmenu/mainmenu_default.json");
 			}
-			catch (FileNotFoundException e1)
+			try (InputStream input = resource)
 			{
-				e1.printStackTrace();
+				if (input != null)
+				{
+					// 资源本身为 UTF-8，按字节原样复制即可保持 UTF-8 编码
+					Files.copy(input, mainmenuConfig.toPath(), StandardCopyOption.REPLACE_EXISTING);
+				}
 			}
 			catch (IOException e)
 			{
 				e.printStackTrace();
-			}
-			finally
-			{
-				IOUtils.closeQuietly(output);
-				IOUtils.closeQuietly(input);
 			}
 		}
 
@@ -81,9 +71,9 @@ public class ConfigurationLoader
 				JsonReader reader = null;
 				try
 				{
-					reader = new JsonReader(new FileReader(guiFile));
+					reader = new JsonReader(Files.newBufferedReader(guiFile.toPath(), StandardCharsets.UTF_8));
 				}
-				catch (FileNotFoundException e)
+				catch (IOException e)
 				{
 					e.printStackTrace();
 				}
@@ -130,9 +120,9 @@ public class ConfigurationLoader
 				JsonReader reader = null;
 				try
 				{
-					reader = new JsonReader(new FileReader(guiFile));
+					reader = new JsonReader(Files.newBufferedReader(guiFile.toPath(), StandardCharsets.UTF_8));
 				}
-				catch (FileNotFoundException e)
+				catch (IOException e)
 				{
 					e.printStackTrace();
 				}

@@ -13,16 +13,15 @@ public class GuiCustomConfirmOpenLink extends GuiYesNo
     private final String copyLinkButtonText;
     private final String linkText;
     private boolean showSecurityWarning = true;
-    private static final String __OBFID = "CL_00000683";
 
-    public GuiCustomConfirmOpenLink(GuiYesNoCallback p_i1084_1_, String p_i1084_2_, int p_i1084_3_, boolean p_i1084_4_)
+    public GuiCustomConfirmOpenLink(GuiYesNoCallback parentScreenIn, String linkTextIn, int parentButtonClickedIdIn, boolean trusted)
     {
-        super(p_i1084_1_, I18n.format(p_i1084_4_ ? "chat.link.confirmTrusted" : "chat.link.confirm", new Object[0]), p_i1084_2_, p_i1084_3_);
-        this.confirmButtonText = I18n.format(p_i1084_4_ ? "chat.link.open" : "gui.yes", new Object[0]);
-        this.cancelButtonText = I18n.format(p_i1084_4_ ? "gui.cancel" : "gui.no", new Object[0]);
+        super(parentScreenIn, I18n.format(trusted ? "chat.link.confirmTrusted" : "chat.link.confirm", new Object[0]), linkTextIn, parentButtonClickedIdIn);
+        this.confirmButtonText = I18n.format(trusted ? "chat.link.open" : "gui.yes", new Object[0]);
+        this.cancelButtonText = I18n.format(trusted ? "gui.cancel" : "gui.no", new Object[0]);
         this.copyLinkButtonText = I18n.format("chat.copy", new Object[0]);
         this.openLinkWarning = I18n.format("chat.link.warning", new Object[0]);
-        this.linkText = p_i1084_2_;
+        this.linkText = linkTextIn;
     }
 
     public void initGui()
