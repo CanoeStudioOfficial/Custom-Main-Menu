@@ -37,12 +37,7 @@ public class ConfigurationLoader
 		File mainmenuConfig = new File(configFolder, "mainmenu.json");
 		if (!mainmenuConfig.exists())
 		{
-			InputStream resource = getClass().getResourceAsStream("/assets/custommainmenu/mainmenu_default.json");
-			if (resource == null)
-			{
-				resource = getClass().getResourceAsStream("/custommainmenu/mainmenu_default.json");
-			}
-			try (InputStream input = resource)
+			try (InputStream input = getClass().getResourceAsStream("/assets/custommainmenu/mainmenu_default.json"))
 			{
 				if (input != null)
 				{
