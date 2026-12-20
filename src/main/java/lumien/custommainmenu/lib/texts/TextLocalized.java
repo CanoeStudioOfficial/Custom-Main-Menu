@@ -14,7 +14,7 @@ public class TextLocalized implements IText
 	@Override
 	public String get()
 	{
-		return I18n.format(key);
+		return I18n.format(key).replace("\\n", "\n");
 	}
 
 	public String getKey()

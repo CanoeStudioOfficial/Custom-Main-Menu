@@ -583,10 +583,19 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 	{
 		boolean fixedLayout = hasFixedGuiLayout();
 		boolean forcedGuiScale = !fixedLayout && guiConfig != null && guiConfig.forceGuiScale > 0;
+		boolean fullscreenBackgroundDrawn = false;
 
 		if (fixedLayout)
 		{
 			float[] transform = getFixedLayoutTransform();
+
+			if (guiConfig.panorama == null && guiConfig.background != null && guiConfig.background != Background.OPTIONS_BACKGROUND)
+			{
+				ScaledResolution scaledResolution = new ScaledResolution(this.mc);
+				drawBackgroundFullscreen(partialTicks, scaledResolution.getScaledWidth(), scaledResolution.getScaledHeight());
+				fullscreenBackgroundDrawn = true;
+			}
+
 			mouseX = mapFixedMouseX(Mouse.getX());
 			mouseY = mapFixedMouseY(Mouse.getY());
 
@@ -656,7 +665,7 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 				this.drawGradientRect(0, 0, this.width, this.height, 0, Integer.MIN_VALUE);
 			}
 		}
-		else
+		else if (!fullscreenBackgroundDrawn)
 		{
 			glBegin(GL_QUADS);
 
@@ -681,7 +690,7 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 
 		GlStateManager.disableBlend();
 
-		if (background != null)
+		if (background != null && !fullscreenBackgroundDrawn)
 		{
 			if (background == Background.OPTIONS_BACKGROUND)
 			{
@@ -862,6 +871,37 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 	private void drawBackground(MODE mode)
 	{
 		drawImageWithMode(mode, 0, 0, width, height);
+	}
+
+	private void drawBackgroundFullscreen(float partialTicks, int viewWidth, int viewHeight)
+	{
+		Background background = guiConfig.background;
+		GlStateManager.enableTexture2D();
+		GlStateManager.enableAlpha();
+		GlStateManager.disableBlend();
+		GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+
+		if (!background.ichBinEineSlideshow)
+		{
+			background.image.bind();
+			drawImageWithMode(background.mode, 0, 0, viewWidth, viewHeight);
+		}
+		else
+		{
+			background.slideShow.getCurrentResource1().bind();
+			drawImageWithMode(background.mode, 0, 0, viewWidth, viewHeight);
+
+			if (background.slideShow.fading())
+			{
+				GlStateManager.enableBlend();
+				GlStateManager.blendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+				background.slideShow.getCurrentResource2().bind();
+				GlStateManager.color(1.0F, 1.0F, 1.0F, background.slideShow.getAlphaFade(partialTicks));
+				drawImageWithMode(background.mode, 0, 0, viewWidth, viewHeight);
+				GlStateManager.disableBlend();
+				GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+			}
+		}
 	}
 
 	protected void renderSkybox(int mouseX, int mouseY, float partialTicks)
