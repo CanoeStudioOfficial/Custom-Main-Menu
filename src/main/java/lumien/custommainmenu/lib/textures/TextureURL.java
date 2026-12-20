@@ -21,12 +21,16 @@ import net.minecraft.client.renderer.texture.TextureUtil;
 public class TextureURL implements ITexture
 {
 	URL url;
-	int textureID;
-	private BufferedImage bi;
+	volatile int textureID;
+	private volatile BufferedImage bi;
+	private final String cacheKey;
+	private volatile boolean released;
+	private volatile boolean failed;
 
-	public TextureURL(String url)
+	public TextureURL(String url, String cacheKey)
 	{
 		this.textureID = -1;
+		this.cacheKey = cacheKey;
 		try
 		{
 			this.url = new URL(StringReplacer.replacePlaceholders(url));
@@ -35,6 +39,8 @@ public class TextureURL implements ITexture
 		{
 			CustomMainMenu.INSTANCE.logger.log(Level.ERROR, "Invalid URL: " + url);
 			e.printStackTrace();
+			failed = true;
+			return;
 		}
 
 		new LoadTextureURL(this).start();
@@ -43,25 +49,80 @@ public class TextureURL implements ITexture
 	@Override
 	public void bind()
 	{
+		if (released)
+		{
+			CustomMainMenu.bindTransparent();
+			return;
+		}
+
 		if (this.textureID != -1)
 		{
 			GlStateManager.bindTexture(this.textureID);
 		}
 		else
 		{
-			if (bi != null)
+			BufferedImage image = bi;
+			if (image != null)
 			{
-				setTextureID(TextureUtil.uploadTextureImageAllocate(GL11.glGenTextures(), bi, false, false));
-				bind();
-				return;
+				synchronized (this)
+				{
+					if (this.textureID == -1 && !released)
+					{
+						setTextureID(TextureUtil.uploadTextureImageAllocate(GL11.glGenTextures(), image, true, false));
+						bi = null;
+					}
+				}
+				if (this.textureID != -1)
+				{
+					GlStateManager.bindTexture(this.textureID);
+					return;
+				}
 			}
 			CustomMainMenu.bindTransparent();
 		}
 	}
 
+	@Override
+	public void release()
+	{
+		synchronized (this)
+		{
+			released = true;
+			bi = null;
+			if (textureID != -1)
+			{
+				GL11.glDeleteTextures(textureID);
+				textureID = -1;
+			}
+		}
+	}
+
+	@Override
+	public boolean isReleased()
+	{
+		return released;
+	}
+
+	@Override
+	public boolean isFailed()
+	{
+		return failed;
+	}
+
 	public void finishLoading(BufferedImage bi)
 	{
+		if (released)
+		{
+			return;
+		}
+
 		this.bi = bi;
+	}
+
+	public void markFailed()
+	{
+		failed = true;
+		TextureCache.markFailed(cacheKey, this);
 	}
 
 	public URL getURL()

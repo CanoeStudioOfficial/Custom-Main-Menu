@@ -26,6 +26,9 @@ public final class WindowCustomizer
 	private static String appliedTitle;
 	private static String appliedIcon16;
 	private static String appliedIcon32;
+	private static String appliedIcon48;
+	private static String appliedIcon64;
+	private static String appliedIcon128;
 
 	private WindowCustomizer()
 	{
@@ -41,12 +44,18 @@ public final class WindowCustomizer
 		String title = config.windowTitle;
 		String icon16 = config.windowIcon16;
 		String icon32 = config.windowIcon32;
+		String icon48 = config.windowIcon48;
+		String icon64 = config.windowIcon64;
+		String icon128 = config.windowIcon128;
 
 		boolean titleChanged = title != null && !title.equals(appliedTitle);
-		boolean icon16Changed = icon16 != null && !icon16.equals(appliedIcon16);
-		boolean icon32Changed = icon32 != null && !icon32.equals(appliedIcon32);
+		boolean iconsChanged = (icon16 != null && !icon16.equals(appliedIcon16))
+				|| (icon32 != null && !icon32.equals(appliedIcon32))
+				|| (icon48 != null && !icon48.equals(appliedIcon48))
+				|| (icon64 != null && !icon64.equals(appliedIcon64))
+				|| (icon128 != null && !icon128.equals(appliedIcon128));
 
-		if (!titleChanged && !icon16Changed && !icon32Changed)
+		if (!titleChanged && !iconsChanged)
 		{
 			return;
 		}
@@ -59,25 +68,24 @@ public final class WindowCustomizer
 				appliedTitle = title;
 			}
 
-			if (icon16Changed || icon32Changed)
+			if (iconsChanged)
 			{
 				List<ByteBuffer> icons = new ArrayList<ByteBuffer>();
 
-				if (icon16 != null)
-				{
-					icons.add(loadIcon(icon16));
-				}
-
-				if (icon32 != null)
-				{
-					icons.add(loadIcon(icon32));
-				}
+				addIcon(icons, icon16);
+				addIcon(icons, icon32);
+				addIcon(icons, icon48);
+				addIcon(icons, icon64);
+				addIcon(icons, icon128);
 
 				if (!icons.isEmpty())
 				{
 					Display.setIcon(icons.toArray(new ByteBuffer[icons.size()]));
 					appliedIcon16 = icon16;
 					appliedIcon32 = icon32;
+					appliedIcon48 = icon48;
+					appliedIcon64 = icon64;
+					appliedIcon128 = icon128;
 				}
 			}
 		}
@@ -87,6 +95,17 @@ public final class WindowCustomizer
 			appliedTitle = title;
 			appliedIcon16 = icon16;
 			appliedIcon32 = icon32;
+			appliedIcon48 = icon48;
+			appliedIcon64 = icon64;
+			appliedIcon128 = icon128;
+		}
+	}
+
+	private static void addIcon(List<ByteBuffer> icons, String location) throws IOException
+	{
+		if (location != null)
+		{
+			icons.add(loadIcon(location));
 		}
 	}
 

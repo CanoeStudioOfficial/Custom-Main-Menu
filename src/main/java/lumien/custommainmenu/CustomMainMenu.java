@@ -5,6 +5,8 @@ import java.io.File;
 import lumien.custommainmenu.configuration.Config;
 import lumien.custommainmenu.configuration.ConfigurationLoader;
 import lumien.custommainmenu.handler.CMMEventHandler;
+import lumien.custommainmenu.lib.textures.ITexture;
+import lumien.custommainmenu.lib.textures.TextureCache;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ResourceLocation;
@@ -78,15 +80,24 @@ public class CustomMainMenu
 
 	}
 
+	private final java.util.List<ITexture> pendingTextureRelease = new java.util.ArrayList<ITexture>();
+
 	public void reload()
 	{
+		TextureCache.clear();
 		Config backup = config;
-		config = new Config();
+		Config newConfig = new Config();
+		config = newConfig;
 		configLoader = new ConfigurationLoader(config);
 		try
 		{
 			configLoader.load();
 			EVENT_HANDLER.displayMs = -1;
+
+			if (backup != null)
+			{
+				queueTextureRelease(backup.collectTextures());
+			}
 		}
 		catch (Exception e)
 		{
@@ -95,6 +106,43 @@ public class CustomMainMenu
 			EVENT_HANDLER.displayMs = System.currentTimeMillis();
 			logger.log(Level.ERROR, "Error while loading new config file, trying to keep the old one loaded.");
 			config = backup;
+			releaseTextures(newConfig.collectTextures());
+		}
+	}
+
+	public void queueTextureRelease(java.util.Set<ITexture> textures)
+	{
+		for (ITexture texture : textures)
+		{
+			pendingTextureRelease.add(texture);
+		}
+	}
+
+	public void processPendingTextureReleases()
+	{
+		if (pendingTextureRelease.isEmpty())
+		{
+			return;
+		}
+
+		java.util.Set<ITexture> textures = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<ITexture, Boolean>());
+		textures.addAll(pendingTextureRelease);
+		pendingTextureRelease.clear();
+		releaseTextures(textures);
+	}
+
+	private void releaseTextures(java.util.Set<ITexture> textures)
+	{
+		for (ITexture texture : textures)
+		{
+			try
+			{
+				texture.release();
+			}
+			catch (Exception e)
+			{
+				logger.warn("Unable to release texture", e);
+			}
 		}
 	}
 }

@@ -5,13 +5,8 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
-import java.lang.ref.WeakReference;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Timer;
-import java.util.TimerTask;
 
 import org.lwjgl.opengl.GL11;
 
@@ -19,7 +14,6 @@ import net.ellerton.japng.Png;
 import net.ellerton.japng.argb8888.Argb8888Bitmap;
 import net.ellerton.japng.argb8888.Argb8888BitmapSequence;
 import net.ellerton.japng.argb8888.Argb8888BitmapSequence.Frame;
-import net.ellerton.japng.chunks.PngAnimationControl;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.texture.TextureUtil;
@@ -28,71 +22,81 @@ import net.minecraft.util.ResourceLocation;
 public class TextureApng implements ITexture
 {
 	ResourceLocation rl;
+	private final String cacheKey;
 
-	HashMap<Frame, Integer> frameTextureID;
-	List<Frame> frames;
+	int[] frameTextureIds;
+	int[] frameDelays;
+	int frameCount;
 
-	PngAnimationControl animationControl;
 	int currentFrame;
 
 	boolean loaded;
 	boolean errored;
+	private volatile boolean released;
 
 	long lastTimeStamp;
 	int currentFrameDelay;
 
-	public TextureApng(String textureString)
+	public TextureApng(String textureString, String cacheKey)
 	{
 		rl = new ResourceLocation(textureString);
+		this.cacheKey = cacheKey;
 		errored = false;
 	}
 
 	@Override
 	public void bind()
 	{
+		if (released)
+		{
+			GlStateManager.bindTexture(TextureUtil.MISSING_TEXTURE.getGlTextureId());
+			return;
+		}
+
 		if (!loaded)
 		{
 			load();
 			loaded = true;
 		}
 
-		if (errored)
+		if (errored || frameTextureIds == null || frameCount <= 0)
 		{
 			GlStateManager.bindTexture(TextureUtil.MISSING_TEXTURE.getGlTextureId());
 			return;
 		}
-		
+
 		while (System.currentTimeMillis() - lastTimeStamp >= currentFrameDelay)
 		{
 			currentFrame++;
-			if (currentFrame > animationControl.numFrames - 1)
+			if (currentFrame >= frameCount)
 			{
 				currentFrame = 0;
 			}
 
-			Frame f = frames.get(currentFrame);
-
-			float numerator = f.control.delayNumerator;
-			float denominator = f.control.delayDenominator > 0 ? f.control.delayDenominator : 100;
-
 			this.lastTimeStamp += currentFrameDelay;
-			this.currentFrameDelay = (int) ((numerator / denominator) * 1000);
+			this.currentFrameDelay = Math.max(1, frameDelays[currentFrame]);
 		}
 
-		GlStateManager.bindTexture(frameTextureID.get(frames.get(currentFrame)));
+		GlStateManager.bindTexture(frameTextureIds[currentFrame]);
 	}
 
 	private void load()
 	{
-		frameTextureID = new HashMap<Frame, Integer>();
-		try
+		try (InputStream inputStream = Minecraft.getMinecraft().getResourceManager().getResource(rl).getInputStream())
 		{
-			InputStream inputStream = Minecraft.getMinecraft().getResourceManager().getResource(rl).getInputStream();
-
 			Argb8888BitmapSequence pngContainer = Png.readArgb8888BitmapSequence(inputStream);
-			animationControl = pngContainer.getAnimationControl();
+			List<Frame> frames = pngContainer.getAnimationFrames();
+			frameCount = frames.size();
 
-			frames = Collections.synchronizedList(pngContainer.getAnimationFrames());
+			if (frameCount <= 0)
+			{
+				errored = true;
+				return;
+			}
+
+			frameTextureIds = new int[frameCount];
+			Arrays.fill(frameTextureIds, -1);
+			frameDelays = new int[frameCount];
 
 			BufferedImage canvas = new BufferedImage(pngContainer.defaultImage.width, pngContainer.defaultImage.height, BufferedImage.TYPE_INT_ARGB);
 			Graphics2D graphics = canvas.createGraphics();
@@ -102,62 +106,105 @@ public class TextureApng implements ITexture
 			Graphics2D graphicsBackup = frameBackup.createGraphics();
 			graphicsBackup.setBackground(new Color(0, 0, 0, 0));
 
-			for (int i = 0; i < frames.size(); i++)
+			try
 			{
-				Frame f = frames.get(i);
-
-				switch (f.control.blendOp)
+				for (int i = 0; i < frameCount; i++)
 				{
-					case 0:
-						graphics.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC));
-						break;
-					case 1:
-						graphics.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER));
-						break;
-				}
+					Frame f = frames.get(i);
 
-				Argb8888Bitmap bitmap = f.bitmap;
+					switch (f.control.blendOp)
+					{
+						case 0:
+							graphics.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC));
+							break;
+						case 1:
+							graphics.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER));
+							break;
+					}
 
-				BufferedImage buffered = new BufferedImage(bitmap.width, bitmap.height, BufferedImage.TYPE_INT_ARGB);
-				buffered.setRGB(0, 0, bitmap.width, bitmap.height, bitmap.getPixelArray(), 0, bitmap.width);
+					Argb8888Bitmap bitmap = f.bitmap;
 
-				graphicsBackup.clearRect(0, 0, canvas.getWidth(), canvas.getHeight());
-				graphicsBackup.drawImage(canvas, 0, 0, canvas.getWidth(), canvas.getHeight(), null);
+					BufferedImage buffered = new BufferedImage(bitmap.width, bitmap.height, BufferedImage.TYPE_INT_ARGB);
+					buffered.setRGB(0, 0, bitmap.width, bitmap.height, bitmap.getPixelArray(), 0, bitmap.width);
 
-				graphics.drawImage(buffered, f.control.xOffset, f.control.yOffset, f.control.xOffset + f.control.width, f.control.yOffset + f.control.height, 0, 0, buffered.getWidth(), buffered.getHeight(), null);
+					graphicsBackup.clearRect(0, 0, canvas.getWidth(), canvas.getHeight());
+					graphicsBackup.drawImage(canvas, 0, 0, canvas.getWidth(), canvas.getHeight(), null);
 
-				frameTextureID.put(f, TextureUtil.uploadTextureImageAllocate(GL11.glGenTextures(), canvas, false, false));
+					graphics.drawImage(buffered, f.control.xOffset, f.control.yOffset, f.control.xOffset + f.control.width, f.control.yOffset + f.control.height, 0, 0, buffered.getWidth(), buffered.getHeight(), null);
 
-				switch (f.control.disposeOp)
-				{
-					case 0:
-						break;
-					case 1:
-						graphics.clearRect(f.control.xOffset, f.control.yOffset, f.control.width, f.control.height);
-						break;
-					case 2:
-						graphics.clearRect(0, 0, canvas.getWidth(), canvas.getHeight());
-						graphics.drawImage(frameBackup, 0, 0, canvas.getWidth(), canvas.getHeight(), null);
-						break;
+					frameTextureIds[i] = TextureUtil.uploadTextureImageAllocate(GL11.glGenTextures(), canvas, true, false);
+
+					float numerator = f.control.delayNumerator;
+					float denominator = f.control.delayDenominator > 0 ? f.control.delayDenominator : 100;
+					frameDelays[i] = Math.max(1, (int) ((numerator / denominator) * 1000));
+
+					switch (f.control.disposeOp)
+					{
+						case 0:
+							break;
+						case 1:
+							graphics.clearRect(f.control.xOffset, f.control.yOffset, f.control.width, f.control.height);
+							break;
+						case 2:
+							graphics.clearRect(0, 0, canvas.getWidth(), canvas.getHeight());
+							graphics.drawImage(frameBackup, 0, 0, canvas.getWidth(), canvas.getHeight(), null);
+							break;
+					}
 				}
 			}
-			
-			graphics.dispose();
-			graphicsBackup.dispose();
+			finally
+			{
+				graphics.dispose();
+				graphicsBackup.dispose();
+			}
+
+			currentFrame = 0;
+			currentFrameDelay = frameDelays[0];
+			this.lastTimeStamp = System.currentTimeMillis();
 		}
 		catch (Exception e)
 		{
 			e.printStackTrace();
 			errored = true;
-			return;
+			releaseFrames();
+			TextureCache.markFailed(cacheKey, this);
 		}
-		
-		Frame frame = frames.get(0);
+	}
 
-		float numerator = frame.control.delayNumerator;
-		float denominator = frame.control.delayDenominator > 0 ? frame.control.delayDenominator : 100;
+	@Override
+	public void release()
+	{
+		released = true;
+		releaseFrames();
+	}
 
-		this.currentFrameDelay = (int) (numerator / denominator * 1000);
-		this.lastTimeStamp = System.currentTimeMillis();
+	@Override
+	public boolean isReleased()
+	{
+		return released;
+	}
+
+	@Override
+	public boolean isFailed()
+	{
+		return errored;
+	}
+
+	private void releaseFrames()
+	{
+		if (frameTextureIds != null)
+		{
+			for (int id : frameTextureIds)
+			{
+				if (id != -1)
+				{
+					GL11.glDeleteTextures(id);
+				}
+			}
+		}
+		frameTextureIds = null;
+		frameDelays = null;
+		frameCount = 0;
+		loaded = false;
 	}
 }

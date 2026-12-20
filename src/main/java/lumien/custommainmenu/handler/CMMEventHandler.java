@@ -169,6 +169,8 @@ public class CMMEventHandler
 	{
 		if (event.phase == TickEvent.Phase.END)
 		{
+			CustomMainMenu.INSTANCE.processPendingTextureReleases();
+
 			if (CustomMainMenu.INSTANCE.config != null)
 			{
 				CustomMainMenu.INSTANCE.config.tick();

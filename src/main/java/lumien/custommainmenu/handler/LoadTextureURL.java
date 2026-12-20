@@ -24,9 +24,12 @@ public class LoadTextureURL extends Thread
 		BufferedImage bi = null;
 		try
 		{
-			bi = ImageIO.read(texture.getURL());
+			if (texture.getURL() != null)
+			{
+				bi = ImageIO.read(texture.getURL());
+			}
 		}
-		catch (IOException e)
+		catch (Exception e)
 		{
 			
 		}
@@ -34,6 +37,10 @@ public class LoadTextureURL extends Thread
 		if (bi != null)
 		{
 			texture.finishLoading(bi);
+		}
+		else
+		{
+			texture.markFailed();
 		}
 	}
 }

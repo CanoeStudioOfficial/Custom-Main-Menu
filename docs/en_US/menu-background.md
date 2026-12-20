@@ -254,14 +254,17 @@ Use `other.window` in the main menu config to customize the game window title an
     "window": {
       "title": "My Modpack",
       "icon16": "mypack:textures/gui/icon16.png",
-      "icon32": "mypack:textures/gui/icon32.png"
+      "icon32": "mypack:textures/gui/icon32.png",
+      "icon48": "mypack:textures/gui/icon48.png",
+      "icon64": "mypack:textures/gui/icon64.png",
+      "icon128": "mypack:textures/gui/icon128.png"
     }
   }
 }
 ```
 
 - `title`: optional window title.
-- `icon16`, `icon32`: optional 16×16 and 32×32 PNG window icons; texture paths follow the same rules as background images.
+- `icon16`, `icon32`, `icon48`, `icon64`, `icon128`: optional PNG window icons from 16×16 up to 128×128. Providing several sizes keeps the icon crisp on 2K/4K and high-DPI taskbars; texture paths follow the same rules as background images.
 
 ## 10. Entrance Fade-in Animations
 
@@ -292,3 +295,55 @@ Every element under `images`, `buttons`, and `labels` supports its own entrance 
 - `fadeInDuration`: seconds to fade from fully transparent to fully opaque; when both fields are `0`, no animation plays and the element is shown immediately.
 - Buttons cannot be clicked until their fade-in finishes, and hover effects also activate only after they are fully visible.
 - Useful for fading in a logo, staggering buttons, or delaying decorative stickers on a book screen.
+
+## 11. Forced GUI Scale and Fixed Layout Canvas
+
+### Fixed GUI Scale Factor
+
+Set `forceGuiScale` under `other` to make the screen ignore the player's "GUI Scale" video setting and always use a fixed GUI scale factor:
+
+```json
+{
+  "other": {
+    "forceGuiScale": 2
+  }
+}
+```
+
+- `forceGuiScale`: fixed GUI scale factor, usually `1`, `2`, or `3`; use `0` or omit the field to follow the player's GUI scale setting.
+- Only applies to CMM screens that specify this field; if the main menu, `info.json`, and `credits.json` should share the same scale, set the same value in each JSON file.
+- `2` is recommended; avoid large values on small windows, or UI elements may extend beyond the screen.
+
+### Fixed Layout Canvas (Identical Proportions on All Screens)
+
+`forceGuiScale` only fixes the scale factor; the logical width and height still change with the window resolution. To keep layout proportions identical across all resolutions and aspect ratios, configure `guiLayout`:
+
+```json
+{
+  "other": {
+    "guiLayout": {
+      "width": 480,
+      "height": 270,
+      "mode": "contain"
+    }
+  }
+}
+```
+
+- `width` / `height`: logical design canvas size. All element coordinates are calculated against this fixed canvas, for example `480×270` (16:9).
+- `mode`:
+  - `contain` (default): preserves the canvas aspect ratio and shows it completely; screens with a different aspect ratio get black bars on the sides or top/bottom.
+  - `stretch`: stretches the canvas to fill the window, distorting the aspect ratio on non-matching screens.
+  - `cover`: preserves the aspect ratio and fills the window, cropping the overflow; elements near the screen edges may be clipped.
+- `guiLayout` takes precedence over `forceGuiScale` when both are configured.
+- Mouse hover, click, and tooltip coordinates are transformed automatically to match the canvas.
+
+## 12. 2K / 4K Display Support
+
+- Prefer `guiLayout` (for example `480×270` with `contain`); 2560×1440 and 3840×2160 16:9 displays then fill proportionally with identical layout proportions.
+- Use 2560×1440 or 3840×2160 background images; 4K sharpness mainly depends on the source image resolution.
+- Small UI textures (buttons, page slots, translucent panels, etc.) should be authored at 4–8× their design size so they do not look soft when magnified on 4K.
+- CMM enables linear filtering (`GL_LINEAR`) for menu textures outside the `minecraft:` namespace to reduce aliasing and shimmering when scaled; vanilla pixel-art textures keep nearest-neighbor filtering.
+- For window icons, provide `icon16`, `icon32`, `icon48`, `icon64`, and `icon128` so the OS can pick the right size for the current DPI.
+- Texture instances for identical paths are reused through a soft-reference cache, reducing duplicate decoding and object overhead; web images and APNGs release their CPU-side temporary image buffers after upload, and the texture cache is cleared when the config reloads.
+- Failed texture loads are negatively cached to avoid repeated retries; after a successful config reload, GPU textures owned by the old config (web images/APNGs) are explicitly released on the client main thread.

@@ -32,9 +32,6 @@ import lumien.custommainmenu.lib.texts.TextResourceLocation;
 import lumien.custommainmenu.lib.texts.TextString;
 import lumien.custommainmenu.lib.texts.TextURL;
 import lumien.custommainmenu.lib.textures.ITexture;
-import lumien.custommainmenu.lib.textures.TextureApng;
-import lumien.custommainmenu.lib.textures.TextureResourceLocation;
-import lumien.custommainmenu.lib.textures.TextureURL;
 
 import net.minecraft.util.ResourceLocation;
 
@@ -68,6 +65,15 @@ public class GuiConfig
 	public String windowTitle;
 	public String windowIcon16;
 	public String windowIcon32;
+	public String windowIcon48;
+	public String windowIcon64;
+	public String windowIcon128;
+
+	public int forceGuiScale;
+
+	public int fixedGuiWidth;
+	public int fixedGuiHeight;
+	public String fixedGuiMode;
 
 	// Web URLs
 	public List<TextURL> textUrls = new ArrayList<TextURL>();
@@ -112,6 +118,13 @@ public class GuiConfig
 		windowTitle = null;
 		windowIcon16 = null;
 		windowIcon32 = null;
+		windowIcon48 = null;
+		windowIcon64 = null;
+		windowIcon128 = null;
+		forceGuiScale = 0;
+		fixedGuiWidth = 0;
+		fixedGuiHeight = 0;
+		fixedGuiMode = "contain";
 
 		if (jsonObject.has("buttons"))
 			loadButtons(jsonObject);
@@ -288,6 +301,46 @@ public class GuiConfig
 			}
 		}
 
+		if (other.has("forceGuiScale"))
+		{
+			forceGuiScale = other.get("forceGuiScale").getAsInt();
+
+			if (forceGuiScale < 1)
+			{
+				forceGuiScale = 0;
+			}
+		}
+
+		JsonObject guiLayoutObject = (JsonObject) other.get("guiLayout");
+		if (guiLayoutObject != null)
+		{
+			if (guiLayoutObject.has("width"))
+			{
+				fixedGuiWidth = guiLayoutObject.get("width").getAsInt();
+			}
+
+			if (guiLayoutObject.has("height"))
+			{
+				fixedGuiHeight = guiLayoutObject.get("height").getAsInt();
+			}
+
+			if (guiLayoutObject.has("mode"))
+			{
+				fixedGuiMode = guiLayoutObject.get("mode").getAsString();
+			}
+
+			if (fixedGuiWidth < 1 || fixedGuiHeight < 1)
+			{
+				fixedGuiWidth = 0;
+				fixedGuiHeight = 0;
+			}
+
+			if (!"stretch".equalsIgnoreCase(fixedGuiMode) && !"cover".equalsIgnoreCase(fixedGuiMode))
+			{
+				fixedGuiMode = "contain";
+			}
+		}
+
 		JsonObject windowObject = (JsonObject) other.get("window");
 		if (windowObject != null)
 		{
@@ -304,6 +357,21 @@ public class GuiConfig
 			if (windowObject.has("icon32"))
 			{
 				windowIcon32 = getStringPlease(windowObject.get("icon32"));
+			}
+
+			if (windowObject.has("icon48"))
+			{
+				windowIcon48 = getStringPlease(windowObject.get("icon48"));
+			}
+
+			if (windowObject.has("icon64"))
+			{
+				windowIcon64 = getStringPlease(windowObject.get("icon64"));
+			}
+
+			if (windowObject.has("icon128"))
+			{
+				windowIcon128 = getStringPlease(windowObject.get("icon128"));
 			}
 		}
 	}
@@ -636,19 +704,82 @@ public class GuiConfig
 
 	public static ITexture getWantedTexture(String textureString)
 	{
-		if (textureString.startsWith("web:"))
-		{
-			String url = textureString.substring(4, textureString.length());
+		return lumien.custommainmenu.lib.textures.TextureCache.get(textureString);
+	}
 
-			return new TextureURL(url);
-		}
-		else if (textureString.endsWith("apng"))
+	public void collectTextures(Set<ITexture> textures)
+	{
+		if (customImages != null)
 		{
-			return new TextureApng(textureString);
+			for (Image image : customImages)
+			{
+				if (image.image != null)
+				{
+					textures.add(image.image);
+				}
+				if (image.hoverImage != null)
+				{
+					textures.add(image.hoverImage);
+				}
+				if (image.slideShow != null && image.slideShow.ressources != null)
+				{
+					for (ITexture texture : image.slideShow.ressources)
+					{
+						if (texture != null)
+						{
+							textures.add(texture);
+						}
+					}
+				}
+			}
 		}
-		else
+
+		if (customButtons != null)
 		{
-			return new TextureResourceLocation(textureString);
+			for (Button button : customButtons)
+			{
+				if (button.texture != null)
+				{
+					textures.add(button.texture);
+				}
+				if (button.hoverTexture != null)
+				{
+					textures.add(button.hoverTexture);
+				}
+				if (button.disabledTexture != null)
+				{
+					textures.add(button.disabledTexture);
+				}
+			}
+		}
+
+		if (background != null)
+		{
+			if (background.image != null)
+			{
+				textures.add(background.image);
+			}
+			if (background.slideShow != null && background.slideShow.ressources != null)
+			{
+				for (ITexture texture : background.slideShow.ressources)
+				{
+					if (texture != null)
+					{
+						textures.add(texture);
+					}
+				}
+			}
+		}
+
+		if (panorama != null && panorama.locations != null)
+		{
+			for (ITexture texture : panorama.locations)
+			{
+				if (texture != null)
+				{
+					textures.add(texture);
+				}
+			}
 		}
 	}
 

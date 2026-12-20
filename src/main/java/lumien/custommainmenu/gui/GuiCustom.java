@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Random;
 
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.util.glu.Project;
 
@@ -42,6 +43,7 @@ import net.minecraft.client.gui.GuiLabel;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiYesNoCallback;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
@@ -88,6 +90,10 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 
 	private long openedAt;
 	private boolean isOpen;
+
+	private int fixedEventButton = -1;
+	private long fixedLastMouseEvent;
+	private int fixedTouchValue;
 
 	public GuiCustom(GuiConfig guiConfig)
 	{
@@ -143,6 +149,116 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 
 			this.splashText = (String) seperateLines[(rand.nextInt(seperateLines.length))];
 		}
+	}
+
+	private boolean hasFixedGuiLayout()
+	{
+		return guiConfig != null && guiConfig.fixedGuiWidth > 0 && guiConfig.fixedGuiHeight > 0;
+	}
+
+	private float[] getFixedLayoutTransform()
+	{
+		ScaledResolution scaledResolution = new ScaledResolution(this.mc);
+		float viewWidth = (float) scaledResolution.getScaledWidth_double();
+		float viewHeight = (float) scaledResolution.getScaledHeight_double();
+		float designWidth = this.width;
+		float designHeight = this.height;
+
+		float scaleX;
+		float scaleY;
+
+		if ("stretch".equalsIgnoreCase(guiConfig.fixedGuiMode))
+		{
+			scaleX = viewWidth / designWidth;
+			scaleY = viewHeight / designHeight;
+		}
+		else
+		{
+			float contain = Math.min(viewWidth / designWidth, viewHeight / designHeight);
+			float cover = Math.max(viewWidth / designWidth, viewHeight / designHeight);
+			float scale = "cover".equalsIgnoreCase(guiConfig.fixedGuiMode) ? cover : contain;
+			scaleX = scale;
+			scaleY = scale;
+		}
+
+		float offsetX = (viewWidth - designWidth * scaleX) / 2.0F;
+		float offsetY = (viewHeight - designHeight * scaleY) / 2.0F;
+		return new float[] { scaleX, scaleY, offsetX, offsetY, viewWidth, viewHeight };
+	}
+
+	private int mapFixedMouseX(int mouseX)
+	{
+		float[] transform = getFixedLayoutTransform();
+		float glX = mouseX * transform[4] / (float) this.mc.displayWidth;
+		return (int) Math.floor((glX - transform[2]) / transform[0]);
+	}
+
+	private int mapFixedMouseY(int mouseY)
+	{
+		float[] transform = getFixedLayoutTransform();
+		float glY = transform[5] - mouseY * transform[5] / (float) this.mc.displayHeight - 1.0F;
+		return (int) Math.floor((glY - transform[3]) / transform[1]);
+	}
+
+	@Override
+	public void handleMouseInput() throws IOException
+	{
+		if (!hasFixedGuiLayout())
+		{
+			super.handleMouseInput();
+			return;
+		}
+
+		int i = mapFixedMouseX(Mouse.getEventX());
+		int j = mapFixedMouseY(Mouse.getEventY());
+		int k = Mouse.getEventButton();
+
+		if (Mouse.getEventButtonState())
+		{
+			if (this.mc.gameSettings.touchscreen && this.fixedTouchValue++ > 0)
+			{
+				return;
+			}
+
+			this.fixedEventButton = k;
+			this.fixedLastMouseEvent = Minecraft.getSystemTime();
+			this.mouseClicked(i, j, this.fixedEventButton);
+		}
+		else if (k != -1)
+		{
+			if (this.mc.gameSettings.touchscreen && --this.fixedTouchValue > 0)
+			{
+				return;
+			}
+
+			this.fixedEventButton = -1;
+			this.mouseReleased(i, j, k);
+		}
+		else if (this.fixedEventButton != -1 && this.fixedLastMouseEvent > 0L)
+		{
+			long l = Minecraft.getSystemTime() - this.fixedLastMouseEvent;
+			this.mouseClickMove(i, j, this.fixedEventButton, l);
+		}
+	}
+
+	@Override
+	public void setWorldAndResolution(Minecraft mc, int width, int height)
+	{
+		if (guiConfig != null)
+		{
+			if (guiConfig.fixedGuiWidth > 0 && guiConfig.fixedGuiHeight > 0)
+			{
+				width = guiConfig.fixedGuiWidth;
+				height = guiConfig.fixedGuiHeight;
+			}
+			else if (guiConfig.forceGuiScale > 0)
+			{
+				width = MathHelper.ceil((double) mc.displayWidth / guiConfig.forceGuiScale);
+				height = MathHelper.ceil((double) mc.displayHeight / guiConfig.forceGuiScale);
+			}
+		}
+
+		super.setWorldAndResolution(mc, width, height);
 	}
 
 	@Override
@@ -295,6 +411,29 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 
 	public void drawScreen(int mouseX, int mouseY, float partialTicks)
 	{
+		boolean fixedLayout = hasFixedGuiLayout();
+		boolean forcedGuiScale = !fixedLayout && guiConfig != null && guiConfig.forceGuiScale > 0;
+
+		if (fixedLayout)
+		{
+			float[] transform = getFixedLayoutTransform();
+			mouseX = mapFixedMouseX(Mouse.getX());
+			mouseY = mapFixedMouseY(Mouse.getY());
+
+			GlStateManager.pushMatrix();
+			GlStateManager.translate(transform[2], transform[3], 0.0F);
+			GlStateManager.scale(transform[0], transform[1], 1.0F);
+		}
+		else if (forcedGuiScale)
+		{
+			ScaledResolution scaledResolution = new ScaledResolution(this.mc);
+			mouseX = Mouse.getX() * this.width / this.mc.displayWidth;
+			mouseY = this.height - Mouse.getY() * this.height / this.mc.displayHeight - 1;
+
+			GlStateManager.pushMatrix();
+			GlStateManager.scale((float) (scaledResolution.getScaledWidth_double() / this.width), (float) (scaledResolution.getScaledHeight_double() / this.height), 1.0F);
+		}
+
 		GlStateManager.enableBlend();
 		GlStateManager.enableAlpha();
 		GlStateManager.blendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -492,6 +631,11 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 		for (w = 0; w < this.labelList.size(); ++w)
 		{
 			((GuiLabel) this.labelList.get(w)).drawLabel(this.mc, mouseX, mouseY);
+		}
+
+		if (fixedLayout || forcedGuiScale)
+		{
+			GlStateManager.popMatrix();
 		}
 	}
 
