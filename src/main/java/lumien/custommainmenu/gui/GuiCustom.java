@@ -15,8 +15,10 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -29,6 +31,7 @@ import lumien.custommainmenu.configuration.Config;
 import lumien.custommainmenu.configuration.GuiConfig;
 import lumien.custommainmenu.configuration.elements.Background;
 import lumien.custommainmenu.configuration.elements.Button;
+import lumien.custommainmenu.configuration.elements.Element;
 import lumien.custommainmenu.configuration.elements.Image;
 import lumien.custommainmenu.configuration.elements.Label;
 import lumien.custommainmenu.configuration.elements.Panorama;
@@ -340,7 +343,8 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 		// Add Labels
 		for (Label t : guiConfig.customLabels)
 		{
-			textLabels.add(new GuiCustomLabel(this, t, modX(t.posX, t.alignment), modY(t.posY, t.alignment)));
+			int[] position = getElementPosition(t);
+			textLabels.add(new GuiCustomLabel(this, t, position[0], position[1]));
 		}
 	}
 
@@ -348,11 +352,177 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 	{
 		if (configButton != null)
 		{
-			guiButton.x = modX(configButton.posX, configButton.alignment);
-			guiButton.y = modY(configButton.posY, configButton.alignment);
+			int[] position = getElementPosition(configButton);
+			guiButton.x = position[0];
+			guiButton.y = position[1];
 		}
 
 		return guiButton;
+	}
+
+	private int[] getOwnElementPosition(Element element)
+	{
+		int posX = 0;
+		int posY = 0;
+		Alignment alignment = null;
+
+		if (element instanceof Button)
+		{
+			Button button = (Button) element;
+			posX = button.posX;
+			posY = button.posY;
+			alignment = button.alignment;
+		}
+		else if (element instanceof Label)
+		{
+			Label label = (Label) element;
+			posX = label.posX;
+			posY = label.posY;
+			alignment = label.alignment;
+		}
+		else if (element instanceof Image)
+		{
+			Image image = (Image) element;
+			posX = image.posX;
+			posY = image.posY;
+			alignment = image.alignment;
+		}
+		else if (element instanceof SplashText)
+		{
+			SplashText splash = (SplashText) element;
+			posX = splash.posX;
+			posY = splash.posY;
+			alignment = splash.alignment;
+		}
+
+		if (alignment == null)
+		{
+			alignment = guiConfig.getAlignment("top_left");
+		}
+
+		return new int[] { modX(posX, alignment), modY(posY, alignment), posX, posY };
+	}
+
+	private int[] getElementPosition(Element element, Set<String> visiting)
+	{
+		if (element == null)
+		{
+			return new int[] { 0, 0 };
+		}
+
+		int[] own = getOwnElementPosition(element);
+		String ownId = element.identifier;
+
+		if (ownId != null && !visiting.add(ownId))
+		{
+			return new int[] { own[0], own[1] };
+		}
+
+		try
+		{
+			if (element.anchorElement != null && !element.anchorElement.isEmpty() && !element.anchorElement.equals(ownId))
+			{
+				Element target = guiConfig.getElementByIdentifier(element.anchorElement);
+
+				if (target != null)
+				{
+					int[] targetPosition = getElementPosition(target, visiting);
+					return new int[] { targetPosition[0] + own[2], targetPosition[1] + own[3] };
+				}
+			}
+
+			return new int[] { own[0], own[1] };
+		}
+		finally
+		{
+			if (ownId != null)
+			{
+				visiting.remove(ownId);
+			}
+		}
+	}
+
+	public int[] getElementPosition(Element element)
+	{
+		return getElementPosition(element, new HashSet<String>());
+	}
+
+	public String getElementPlaceholderValue(String identifier, String type)
+	{
+		if (guiConfig == null)
+		{
+			return null;
+		}
+
+		Element element = guiConfig.getElementByIdentifier(identifier);
+
+		if (element == null)
+		{
+			return null;
+		}
+
+		if ("width".equals(type))
+		{
+			return String.valueOf(getElementWidth(element));
+		}
+		else if ("height".equals(type))
+		{
+			return String.valueOf(getElementHeight(element));
+		}
+
+		int[] position = getElementPosition(element);
+
+		if ("pos_x".equals(type))
+		{
+			return String.valueOf(position[0]);
+		}
+		else if ("pos_y".equals(type))
+		{
+			return String.valueOf(position[1]);
+		}
+
+		return null;
+	}
+
+	private int getElementWidth(Element element)
+	{
+		if (element instanceof Button)
+		{
+			return ((Button) element).width;
+		}
+		else if (element instanceof Image)
+		{
+			return ((Image) element).width;
+		}
+		else if (element instanceof Label)
+		{
+			String text = ((Label) element).text.get();
+			if (text.contains("\n"))
+			{
+				text = text.split("\n")[0];
+			}
+			return this.fontRenderer.getStringWidth(text);
+		}
+
+		return 0;
+	}
+
+	private int getElementHeight(Element element)
+	{
+		if (element instanceof Button)
+		{
+			return ((Button) element).height;
+		}
+		else if (element instanceof Image)
+		{
+			return ((Image) element).height;
+		}
+		else if (element instanceof Label)
+		{
+			return this.fontRenderer.FONT_HEIGHT;
+		}
+
+		return 0;
 	}
 
 	public void confirmClicked(boolean result, int id)
@@ -553,8 +723,9 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 				continue;
 			}
 
-			int posX = modX(i.posX, i.alignment);
-			int posY = modY(i.posY, i.alignment);
+			int[] position = getElementPosition(i);
+			int posX = position[0];
+			int posY = position[1];
 
 			if (i.ichBinEineSlideshow)
 			{
@@ -594,8 +765,9 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 		SplashText splashText = guiConfig.splashText;
 		if (splashText != null)
 		{
+			int[] splashPosition = getElementPosition(splashText);
 			GlStateManager.pushMatrix();
-			GlStateManager.translate(modX(splashText.posX, splashText.alignment), modY(splashText.posY, splashText.alignment), 0.0F);
+			GlStateManager.translate(splashPosition[0], splashPosition[1], 0.0F);
 			GlStateManager.rotate(-20.0F, 0.0F, 0.0F, 1.0F);
 			float f1 = 1.8F - MathHelper.abs(MathHelper.sin((float) (Minecraft.getSystemTime() % 1000L) / 1000.0F * (float) Math.PI * 2.0F) * 0.1F);
 			f1 = f1 * 100.0F / (float) (this.fontRenderer.getStringWidth(this.splashText) + 32);

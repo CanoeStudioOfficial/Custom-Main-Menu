@@ -347,3 +347,253 @@ resourcepacks/MyMenuPack/
 - 窗口图标建议同时配置 `icon16`、`icon32`、`icon48`、`icon64`、`icon128`，由系统按 DPI 选择合适尺寸。
 - 相同路径的贴图实例会被软引用缓存复用，减少重复解码和对象占用；网络图片、APNG 上传到显存后会释放 CPU 侧临时图像缓冲，配置重载时自动清空贴图缓存。
 - 加载失败的贴图会进入负缓存，避免反复重试；配置重载成功后，旧配置使用的网络图片/APNG 显存纹理会在客户端主线程显式释放。
+
+## 13. 文本本地化（i18n）
+
+菜单中的按钮文本、按钮悬浮文本、按钮 tooltip、标签文本和标签悬浮文本都支持语言键本地化，避免在 JSON 中硬编码中文或英文。
+
+### 使用 `lang:` 前缀
+
+在任意文本字段前加上 `lang:`（或 `i18n:`）前缀，后面填写语言文件中的键名：
+
+```json
+{
+  "labels": {
+    "copyright": {
+      "text": "lang:dwm.fm.copyright",
+      "posX": -197,
+      "posY": -10,
+      "color": -1,
+      "alignment": "bottom_right"
+    }
+  },
+  "buttons": {
+    "credits": {
+      "text": "lang:dwm.fm.credits",
+      "hoverText": "lang:dwm.fm.credits.hover",
+      "tooltip": "lang:dwm.fm.credits.tooltip"
+    }
+  }
+}
+```
+
+### 使用对象形式
+
+也可以写成对象：
+
+```json
+"text": {
+  "type": "localization",
+  "key": "dwm.fm.credits"
+}
+```
+
+`type` 也可以写 `lang`。
+
+### 语言文件位置
+
+语言文件放在资源包中，遵循 Minecraft 1.12.2 的语言文件规则，编码必须为 UTF-8：
+
+```text
+resourcepacks/MyMenuPack/assets/<命名空间>/lang/zh_cn.lang
+resourcepacks/MyMenuPack/assets/<命名空间>/lang/en_us.lang
+```
+
+每行一个键值对：
+
+```text
+dwm.fm.credits=开发人员名单
+dwm.fm.copyright=Copyright Mojang AB. Do not distribute!
+```
+
+- 游戏语言为简体中文时读取 `zh_cn.lang`，英文时读取 `en_us.lang`，其他语言同样按对应语言代码读取。
+- `lang:` 文本会在绘制时根据当前游戏语言实时获取翻译；热重载配置或切换语言后会使用新的文本。
+- 标签和按钮都可以使用 `lang:`，包括 `text`、`hoverText`、`tooltip`。
+- 为了兼容旧配置，按钮和 tooltip 中不带前缀的普通字符串仍会按原版方式尝试作为语言键翻译；标签的普通字符串则按字面文本显示，需要本地化时请显式使用 `lang:` 前缀。
+
+## 14. 元素标识与相对定位
+
+参考 FancyMenu 的元素标识（instance identifier）机制，`images`、`buttons`、`labels` 以及 `splash-text` 都拥有唯一标识。
+
+### 自定义元素标识
+
+每个元素默认使用 JSON 中的键名作为标识，例如 `"footer_forge"`。也可以通过字段自定义：
+
+```json
+"labels": {
+    "footer_forge": {
+        "identifier": "footer.forge",
+        "text" : "lang:dwm.fm.footer.forge",
+        "posX" : 4,
+        "posY" : -18,
+        "color" : -1,
+        "alignment" : "bottom_left"
+    }
+}
+```
+
+- `identifier`：元素唯一标识；也兼容 `instance_identifier` 和 `id`。未填写时使用 JSON 键名。
+- 同一界面内标识应保持唯一，重复时后加载的元素会覆盖先加载的。
+- 元素标识可用于下面介绍的相对定位和 `#element_...:#` 占位符。
+
+### 相对定位（anchorElement）
+
+通过 `anchorElement` 可以把元素的位置锚定到另一个元素：
+
+```json
+"footer_pack": {
+    "text" : "lang:dwm.fm.footer.pack",
+    "posX" : 0,
+    "posY" : 10,
+    "color" : -1,
+    "alignment" : "bottom_left",
+    "anchorElement" : "footer_forge"
+}
+```
+
+- 填写目标元素的标识（也兼容 `anchor_point_element`）。
+- 设置后忽略自身的 `alignment`，位置按 `目标元素左上角坐标 + 自身 posX/posY` 计算。
+- 支持链式锚定；检测到循环锚定时会自动回退到自身 `alignment` 定位。
+
+### 元素与版本占位符
+
+文本中（包括 `lang:` 翻译后的文本）支持以下占位符：
+
+| 占位符 | 说明 |
+| --- | --- |
+| `#forgeversion#` | Forge 版本 |
+| `#fmlversion#` | FML 版本 |
+| `#mcversion#` | Minecraft 版本 |
+| `#modloadername#` | 模组加载器名称（Forge） |
+| `#modversion:<modid>#` | 指定 modid 的模组版本 |
+| `#packversion#` | 整合包版本，来自 `other.packVersion` |
+| `#modsloaded#` / `#modsactive#` | 已加载 / 已激活模组数 |
+| `#date#` / `#time#` | 日期与时间 |
+| `#username#` | 玩家名 |
+| `#element_pos_x:<标识>#` | 元素最终 X 坐标 |
+| `#element_pos_y:<标识>#` | 元素最终 Y 坐标 |
+| `#element_width:<标识>#` | 元素宽度 |
+| `#element_height:<标识>#` | 元素高度 |
+
+`other.packVersion` 示例：
+
+```json
+"other": {
+    "packVersion": "1.2.3"
+}
+```
+
+配合语言文件即可实现左下角信息：
+
+```properties
+dwm.fm.footer.forge=Forge #forgeversion# | MC #mcversion#
+dwm.fm.footer.pack=整合包版本 #packversion#
+```
+
+## 15. 自定义文字显示元素（labels）详细说明
+
+`labels` 就是 Custom Main Menu 的自定义文字显示元素，可用于在菜单任意位置显示固定文字、本地化文字或动态版本信息。每个文字元素同样支持元素标识、相对锚定、淡入动画与占位符。
+
+### 字段说明
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `text` | 是 | 显示文本。支持 `lang:key` 本地化、`#...#` 占位符，以及在 JSON 中写 `\n` 实现多行 |
+| `hoverText` | 否 | 鼠标悬停时替换显示的文本，也支持 `lang:` 与占位符 |
+| `identifier` | 否 | 元素唯一标识；也兼容 `instance_identifier`、`id`；不写时使用 JSON 键名 |
+| `anchorElement` | 否 | 锚定到另一个元素的标识；也兼容 `anchor_point_element`。设置后忽略自身 `alignment` |
+| `posX` / `posY` | 是 | 相对 `alignment` 的偏移；使用 `anchorElement` 时相对目标元素左上角 |
+| `alignment` | 否 | 屏幕对齐锚点，默认 `top_left`，常用 `bottom_left`、`center` 等 |
+| `anchor` | 否 | 文本自身对齐方式：`start`（默认）、`middle`、`end` |
+| `color` / `hoverColor` | 否 | 普通 / 悬停颜色，使用 ARGB 整数，例如 `-1` 为白色 |
+| `fontSize` | 否 | 字体缩放倍率，默认 `1` |
+| `fadeInDelay` / `fadeInDuration` | 否 | 入场淡入延迟与时长（秒） |
+| `hoverSound` / `pressSound` | 否 | 悬停 / 点击音效资源路径 |
+| `action` | 否 | 点击时执行的动作，例如 `openGui`、`openLink` |
+
+说明：
+
+- 文字元素默认带阴影绘制。
+- 文字元素本身不支持 `tooltip` 字段；需要悬浮提示时使用 `hoverText`。
+- 需要本地化时，在 `text` 中写 `lang:语言键`；直接写普通字符串会按字面显示。
+- `\n` 只在 JSON 字符串中生效，例如 `"text": "第一行\n第二行"`。
+
+### 完整示例：左下角显示 Forge 与整合包版本
+
+主菜单配置 `config/CustomMainMenu/mainmenu.json`：
+
+```json
+{
+    "labels": {
+        "footer_forge": {
+            "identifier": "footer.forge",
+            "text": "lang:dwm.fm.footer.forge",
+            "posX": 4,
+            "posY": -20,
+            "color": -1,
+            "alignment": "bottom_left",
+            "fadeInDelay": 0.2,
+            "fadeInDuration": 0.8
+        },
+        "footer_pack": {
+            "identifier": "footer.pack",
+            "text": "lang:dwm.fm.footer.pack",
+            "posX": 0,
+            "posY": 10,
+            "color": -1,
+            "alignment": "bottom_left",
+            "anchorElement": "footer.forge"
+        }
+    },
+    "other": {
+        "packVersion": "1.2.3"
+    }
+}
+```
+
+资源包语言文件 `assets/<命名空间>/lang/zh_cn.lang`：
+
+```properties
+dwm.fm.footer.forge=Forge #forgeversion# | MC #mcversion#
+dwm.fm.footer.pack=整合包版本 #packversion#
+```
+
+英文语言文件 `assets/<命名空间>/lang/en_us.lang`：
+
+```properties
+dwm.fm.footer.forge=Forge #forgeversion# | MC #mcversion#
+dwm.fm.footer.pack=Modpack Version #packversion#
+```
+
+说明：
+
+- `footer_forge` 使用 `bottom_left` 定位在左下角，`posY` 为 `-20` 表示距离底边 20 像素。
+- `footer_pack` 通过 `anchorElement: "footer.forge"` 锚定到上一行，最终位置为 `footer.forge` 的坐标加上自身的 `posX` / `posY`。
+- 修改 `other.packVersion` 即可统一更新整合包版本号，不需要改动语言文件。
+- 语言文件中的 `#forgeversion#`、`#mcversion#`、`#packversion#` 会在渲染时实时替换。
+
+### 引用自定义文字元素
+
+其他按钮、图片、文字都可以通过标识锚定到自定义文字元素，或者显示它的几何信息：
+
+```json
+"labels": {
+    "footer_forge": {
+        "identifier": "footer.forge",
+        "text": "lang:dwm.fm.footer.forge",
+        "posX": 4,
+        "posY": -20,
+        "color": -1,
+        "alignment": "bottom_left"
+    },
+    "footer_debug": {
+        "text": "x=#element_pos_x:footer.forge# y=#element_pos_y:footer.forge# w=#element_width:footer.forge#",
+        "posX": 4,
+        "posY": -32,
+        "color": -1,
+        "alignment": "bottom_left"
+    }
+}
+```
+
+其中 `#element_pos_x:footer.forge#`、`#element_pos_y:footer.forge#`、`#element_width:footer.forge#`、`#element_height:footer.forge#` 会取到 `footer.forge` 的最终布局结果（包含锚定后的位置）。

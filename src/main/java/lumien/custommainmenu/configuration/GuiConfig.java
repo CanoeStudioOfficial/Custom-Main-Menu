@@ -11,6 +11,7 @@ import java.util.Set;
 import lumien.custommainmenu.CustomMainMenu;
 import lumien.custommainmenu.configuration.elements.Background;
 import lumien.custommainmenu.configuration.elements.Button;
+import lumien.custommainmenu.configuration.elements.Element;
 import lumien.custommainmenu.configuration.elements.Image;
 import lumien.custommainmenu.configuration.elements.Panorama;
 import lumien.custommainmenu.configuration.elements.Slideshow;
@@ -57,6 +58,9 @@ public class GuiConfig
 	// Alignments
 	public HashMap<String, Alignment> alignments;
 
+	// Element identifiers (FancyMenu-style instance identifiers)
+	public HashMap<String, Element> elementIdentifiers;
+
 	// Other
 	public SplashText splashText;
 	public Panorama panorama;
@@ -74,6 +78,8 @@ public class GuiConfig
 	public int fixedGuiWidth;
 	public int fixedGuiHeight;
 	public String fixedGuiMode;
+
+	public String packVersion;
 
 	// Web URLs
 	public List<TextURL> textUrls = new ArrayList<TextURL>();
@@ -125,6 +131,8 @@ public class GuiConfig
 		fixedGuiWidth = 0;
 		fixedGuiHeight = 0;
 		fixedGuiMode = "contain";
+		packVersion = null;
+		elementIdentifiers = new HashMap<String, Element>();
 
 		if (jsonObject.has("buttons"))
 			loadButtons(jsonObject);
@@ -137,6 +145,97 @@ public class GuiConfig
 
 		if (jsonObject.has("other"))
 			loadOthers(jsonObject);
+
+		indexElementIdentifiers();
+	}
+
+	private void indexElementIdentifiers()
+	{
+		for (Button button : customButtons)
+		{
+			registerElementIdentifier(button);
+		}
+
+		for (Label label : customLabels)
+		{
+			registerElementIdentifier(label);
+		}
+
+		for (Image image : customImages)
+		{
+			registerElementIdentifier(image);
+		}
+
+		if (splashText != null)
+		{
+			registerElementIdentifier(splashText);
+		}
+	}
+
+	private void registerElementIdentifier(Element element)
+	{
+		if (element == null || element.identifier == null || element.identifier.isEmpty())
+		{
+			return;
+		}
+
+		if (elementIdentifiers.containsKey(element.identifier))
+		{
+			CustomMainMenu.INSTANCE.logger.log(Level.WARN, "Duplicate element identifier '" + element.identifier + "' in GUI '" + name + "', later element overrides earlier one.");
+		}
+
+		elementIdentifiers.put(element.identifier, element);
+	}
+
+	public Element getElementByIdentifier(String identifier)
+	{
+		if (identifier == null)
+		{
+			return null;
+		}
+
+		return elementIdentifiers.get(identifier);
+	}
+
+	private String readIdentifier(JsonObject jsonObject, String fallback)
+	{
+		if (jsonObject.has("identifier"))
+		{
+			return jsonObject.get("identifier").getAsString();
+		}
+
+		if (jsonObject.has("instance_identifier"))
+		{
+			return jsonObject.get("instance_identifier").getAsString();
+		}
+
+		if (jsonObject.has("id"))
+		{
+			return jsonObject.get("id").getAsString();
+		}
+
+		return fallback;
+	}
+
+	private String readAnchorElement(JsonObject jsonObject)
+	{
+		if (jsonObject.has("anchorElement"))
+		{
+			return jsonObject.get("anchorElement").getAsString();
+		}
+
+		if (jsonObject.has("anchor_point_element"))
+		{
+			return jsonObject.get("anchor_point_element").getAsString();
+		}
+
+		return null;
+	}
+
+	private void applyElementIdentity(Element element, JsonObject jsonObject, String fallbackIdentifier)
+	{
+		element.identifier = readIdentifier(jsonObject, fallbackIdentifier);
+		element.anchorElement = readAnchorElement(jsonObject);
 	}
 
 	private void loadAlignments(JsonObject jsonObject)
@@ -203,6 +302,11 @@ public class GuiConfig
 			if (splashTextObject.has("texts"))
 			{
 				splashText.setSplashTexts(getWantedText(splashTextObject.get("texts")));
+			}
+
+			if (splashText != null)
+			{
+				applyElementIdentity(splashText, splashTextObject, "splash-text");
 			}
 
 			// Backwards Compability for older menus
@@ -301,6 +405,15 @@ public class GuiConfig
 			}
 		}
 
+		if (other.has("packVersion"))
+		{
+			packVersion = getStringPlease(other.get("packVersion"));
+		}
+		else if (other.has("packversion"))
+		{
+			packVersion = getStringPlease(other.get("packversion"));
+		}
+
 		if (other.has("forceGuiScale"))
 		{
 			forceGuiScale = other.get("forceGuiScale").getAsInt();
@@ -386,7 +499,7 @@ public class GuiConfig
 			String name = entry.getKey();
 			JsonElement element = entry.getValue();
 
-			customImages.add(getImage((JsonObject) element));
+			customImages.add(getImage(name, (JsonObject) element));
 		}
 	}
 
@@ -428,6 +541,7 @@ public class GuiConfig
 			JsonObject object = (JsonObject) entry.getValue();
 			Button b = getButton(object);
 			b.name = entry.getKey();
+			applyElementIdentity(b, object, name);
 			customButtons.add(b);
 		}
 	}
@@ -536,9 +650,10 @@ public class GuiConfig
 		return b;
 	}
 
-	private Image getImage(JsonObject jsonObject)
+	private Image getImage(String name, JsonObject jsonObject)
 	{
 		Image image = new Image(this, jsonObject.get("posX").getAsInt(), jsonObject.get("posY").getAsInt(), jsonObject.get("width").getAsInt(), jsonObject.get("height").getAsInt(), getAlignment("top_left"));
+		applyElementIdentity(image, jsonObject, name);
 		if (jsonObject.has("alignment"))
 		{
 			image.alignment = getAlignment(jsonObject.get("alignment").getAsString());
@@ -609,6 +724,7 @@ public class GuiConfig
 	private Label getLabel(String name, JsonObject jsonObject)
 	{
 		Label label = new Label(this, name, getWantedText(jsonObject.get("text")), jsonObject.get("posX").getAsInt(), jsonObject.get("posY").getAsInt());
+		applyElementIdentity(label, jsonObject, name);
 
 		if (jsonObject.has("alignment"))
 		{
@@ -840,7 +956,15 @@ public class GuiConfig
 		if (element.isJsonPrimitive() || element.isJsonArray())
 		{
 			String textString = getStringPlease(element);
-			if (textString.startsWith("web:"))
+			if (textString.startsWith("lang:"))
+			{
+				return new lumien.custommainmenu.lib.texts.TextLocalized(textString.substring(5, textString.length()));
+			}
+			else if (textString.startsWith("i18n:"))
+			{
+				return new lumien.custommainmenu.lib.texts.TextLocalized(textString.substring(5, textString.length()));
+			}
+			else if (textString.startsWith("web:"))
 			{
 				String url = textString.substring(4, textString.length());
 
@@ -887,6 +1011,10 @@ public class GuiConfig
 				String rl = object.get("location").getAsString();
 				
 				return new TextResourceLocation(rl);
+			}
+			else if (textType.equals("localization") || textType.equals("lang"))
+			{
+				return new lumien.custommainmenu.lib.texts.TextLocalized(object.get("key").getAsString());
 			}
 		}
 

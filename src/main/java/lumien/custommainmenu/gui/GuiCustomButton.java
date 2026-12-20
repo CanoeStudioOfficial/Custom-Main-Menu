@@ -34,7 +34,7 @@ public class GuiCustomButton extends GuiButton
 
 	public GuiCustomButton(int buttonId, Button b, GuiCustom parentScreen)
 	{
-		super(buttonId, b.posX, b.posY, b.width, b.height, I18n.format(b.text.get(), new Object[0]));
+		super(buttonId, b.posX, b.posY, b.width, b.height, b.text instanceof lumien.custommainmenu.lib.texts.TextLocalized ? b.text.get() : I18n.format(b.text.get(), new Object[0]));
 
 		this.texture = b.texture;
 		this.normalText = b.normalTextColor;
@@ -59,7 +59,7 @@ public class GuiCustomButton extends GuiButton
 		FontRenderer fontrenderer = mc.fontRenderer;
 		if (hovered && this.b.tooltip != null)
 		{
-			this.drawHoveringText(mc, LogicUtil.getTooltip(this.b.tooltip.get()), mouseX, mouseY, fontrenderer);
+			this.drawHoveringText(mc, LogicUtil.getTooltip(this.b.tooltip), mouseX, mouseY, fontrenderer);
 		}
 	}
 
@@ -162,11 +162,21 @@ public class GuiCustomButton extends GuiButton
 			if (alpha > 0)
 			{
 				int textColor = (l & 0xFFFFFF) | (alpha << 24);
-				this.drawCenteredString(fontrenderer, hovered ? I18n.format(StringReplacer.replacePlaceholders(b.hoverText.get()), new Object[0]) : I18n.format(StringReplacer.replacePlaceholders(b.text.get()), new Object[0]), this.x + this.width / 2 + b.textOffsetX, this.y + (this.height - 8) / 2 + b.textOffsetY, textColor, b.shadow);
+				this.drawCenteredString(fontrenderer, hovered ? localizeText(b.hoverText) : localizeText(b.text), this.x + this.width / 2 + b.textOffsetX, this.y + (this.height - 8) / 2 + b.textOffsetY, textColor, b.shadow);
 			}
 
 			GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
 		}
+	}
+
+	private String localizeText(lumien.custommainmenu.lib.texts.IText text)
+	{
+		String replaced = StringReplacer.replacePlaceholders(text.get());
+		if (text instanceof lumien.custommainmenu.lib.texts.TextLocalized)
+		{
+			return replaced;
+		}
+		return I18n.format(replaced, new Object[0]);
 	}
 
 	protected void drawHoveringText(Minecraft mc, List textLines, int x, int y, FontRenderer font)

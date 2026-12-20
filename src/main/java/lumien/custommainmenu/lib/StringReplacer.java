@@ -6,15 +6,23 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import lumien.custommainmenu.CustomMainMenu;
+import lumien.custommainmenu.gui.GuiCustom;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.ForgeVersion;
 import net.minecraftforge.fml.common.Loader;
+import net.minecraftforge.fml.common.ModContainer;
 
 public class StringReplacer
 {
 	static final String TIME_FORMAT = "HH:mm";
 	static final SimpleDateFormat timeFormat = new SimpleDateFormat(TIME_FORMAT);
+
+	private static final Pattern ELEMENT_PLACEHOLDER_PATTERN = Pattern.compile("#element_(pos_x|pos_y|width|height):([^#]+)#");
+	private static final Pattern MOD_VERSION_PLACEHOLDER_PATTERN = Pattern.compile("#modversion:([^#]+)#");
 
 	static Field mcpversionField;
 	static Field mcversionField;
@@ -51,6 +59,97 @@ public class StringReplacer
 
 		String date = formatter.format(new Date());
 
-		return source.replace("#date#", date).replace("#time#", clock).replace("#mcversion#", mcversion).replace("#fmlversion#", Loader.instance().getFMLVersionString()).replace("#mcpversion#", mcpversion).replace("#modsloaded#", tModCount + "").replace("#modsactive#", aModCount + "").replace("#forgeversion#", ForgeVersion.getVersion()).replace("#username#", Minecraft.getMinecraft().getSession().getUsername());
+		String replaced = source.replace("#date#", date).replace("#time#", clock).replace("#mcversion#", mcversion).replace("#fmlversion#", Loader.instance().getFMLVersionString()).replace("#mcpversion#", mcpversion).replace("#modsloaded#", tModCount + "").replace("#modsactive#", aModCount + "").replace("#forgeversion#", ForgeVersion.getVersion()).replace("#modloadername#", "Forge").replace("#packversion#", getPackVersion()).replace("#username#", Minecraft.getMinecraft().getSession().getUsername());
+
+		replaced = replaceModVersionPlaceholders(replaced);
+		replaced = replaceElementPlaceholders(replaced);
+
+		return replaced;
+	}
+
+	private static String getPackVersion()
+	{
+		try
+		{
+			Minecraft minecraft = Minecraft.getMinecraft();
+
+			if (minecraft != null && minecraft.currentScreen instanceof GuiCustom)
+			{
+				GuiCustom screen = (GuiCustom) minecraft.currentScreen;
+
+				if (screen.guiConfig != null && screen.guiConfig.packVersion != null)
+				{
+					return screen.guiConfig.packVersion;
+				}
+			}
+
+			if (CustomMainMenu.INSTANCE != null && CustomMainMenu.INSTANCE.config != null)
+			{
+				GuiCustom mainMenu = CustomMainMenu.INSTANCE.config.getGUI("mainmenu");
+
+				if (mainMenu != null && mainMenu.guiConfig != null && mainMenu.guiConfig.packVersion != null)
+				{
+					return mainMenu.guiConfig.packVersion;
+				}
+			}
+		}
+		catch (Exception e)
+		{
+			// Ignore and fall back to unknown
+		}
+
+		return "unknown";
+	}
+
+	private static String replaceModVersionPlaceholders(String source)
+	{
+		if (!source.contains("#modversion:"))
+		{
+			return source;
+		}
+
+		Matcher matcher = MOD_VERSION_PLACEHOLDER_PATTERN.matcher(source);
+		StringBuffer buffer = new StringBuffer();
+
+		while (matcher.find())
+		{
+			String modId = matcher.group(1);
+			ModContainer mod = Loader.instance().getIndexedModList().get(modId);
+			String replacement = mod != null ? mod.getVersion() : matcher.group(0);
+			matcher.appendReplacement(buffer, Matcher.quoteReplacement(replacement));
+		}
+
+		matcher.appendTail(buffer);
+		return buffer.toString();
+	}
+
+	private static String replaceElementPlaceholders(String source)
+	{
+		if (!source.contains("#element_"))
+		{
+			return source;
+		}
+
+		Minecraft minecraft = Minecraft.getMinecraft();
+		GuiCustom screen = minecraft != null && minecraft.currentScreen instanceof GuiCustom ? (GuiCustom) minecraft.currentScreen : null;
+
+		if (screen == null)
+		{
+			return source;
+		}
+
+		Matcher matcher = ELEMENT_PLACEHOLDER_PATTERN.matcher(source);
+		StringBuffer buffer = new StringBuffer();
+
+		while (matcher.find())
+		{
+			String type = matcher.group(1);
+			String identifier = matcher.group(2);
+			String value = screen.getElementPlaceholderValue(identifier, type);
+			matcher.appendReplacement(buffer, Matcher.quoteReplacement(value != null ? value : matcher.group(0)));
+		}
+
+		matcher.appendTail(buffer);
+		return buffer.toString();
 	}
 }
