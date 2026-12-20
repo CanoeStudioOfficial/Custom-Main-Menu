@@ -1,6 +1,6 @@
 package lumien.custommainmenu.lib.texts;
 
-import net.minecraft.client.resources.I18n;
+import net.minecraft.util.text.translation.I18n;
 
 public class TextLocalized implements IText
 {
@@ -14,7 +14,7 @@ public class TextLocalized implements IText
 	@Override
 	public String get()
 	{
-		return I18n.format(key).replace("\\n", "\n");
+		return I18n.translateToLocal(key).replace("\\n", "\n");
 	}
 
 	public String getKey()

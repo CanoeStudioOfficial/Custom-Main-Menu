@@ -8,6 +8,7 @@ public abstract class Element
 
 	public String identifier;
 	public String anchorElement;
+	public float scrollSpeed;
 
 	public Element(GuiConfig parent)
 	{

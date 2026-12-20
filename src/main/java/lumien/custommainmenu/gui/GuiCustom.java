@@ -114,6 +114,16 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 		super.onGuiClosed();
 	}
 
+	public float getElapsedSeconds()
+	{
+		if (this.openedAt <= 0L)
+		{
+			return 0.0F;
+		}
+
+		return (System.currentTimeMillis() - this.openedAt) / 1000.0F;
+	}
+
 	public float getFadeAlpha(float delay, float duration)
 	{
 		if (delay <= 0.0F && duration <= 0.0F)
@@ -412,10 +422,11 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 
 		int[] own = getOwnElementPosition(element);
 		String ownId = element.identifier;
+		int scrollOffset = element.scrollSpeed != 0.0F ? Math.round(getElapsedSeconds() * element.scrollSpeed) : 0;
 
 		if (ownId != null && !visiting.add(ownId))
 		{
-			return new int[] { own[0], own[1] };
+			return new int[] { own[0], own[1] - scrollOffset };
 		}
 
 		try
@@ -427,11 +438,11 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 				if (target != null)
 				{
 					int[] targetPosition = getElementPosition(target, visiting);
-					return new int[] { targetPosition[0] + own[2], targetPosition[1] + own[3] };
+					return new int[] { targetPosition[0] + own[2], targetPosition[1] + own[3] - scrollOffset };
 				}
 			}
 
-			return new int[] { own[0], own[1] };
+			return new int[] { own[0], own[1] - scrollOffset };
 		}
 		finally
 		{
@@ -584,6 +595,7 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 		boolean fixedLayout = hasFixedGuiLayout();
 		boolean forcedGuiScale = !fixedLayout && guiConfig != null && guiConfig.forceGuiScale > 0;
 		boolean fullscreenBackgroundDrawn = false;
+		boolean scissorEnabled = false;
 
 		if (fixedLayout)
 		{
@@ -602,6 +614,18 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 			GlStateManager.pushMatrix();
 			GlStateManager.translate(transform[2], transform[3], 0.0F);
 			GlStateManager.scale(transform[0], transform[1], 1.0F);
+
+			ScaledResolution scissorResolution = new ScaledResolution(this.mc);
+			double fbPerLogicalX = (double) this.mc.displayWidth / scissorResolution.getScaledWidth_double();
+			double fbPerLogicalY = (double) this.mc.displayHeight / scissorResolution.getScaledHeight_double();
+			int scissorX = (int) Math.floor(transform[2] * fbPerLogicalX);
+			int scissorY = (int) Math.floor((scissorResolution.getScaledHeight_double() - (transform[3] + this.height * transform[1])) * fbPerLogicalY);
+			int scissorWidth = (int) Math.ceil(this.width * transform[0] * fbPerLogicalX);
+			int scissorHeight = (int) Math.ceil(this.height * transform[1] * fbPerLogicalY);
+
+			GL11.glEnable(GL11.GL_SCISSOR_TEST);
+			GL11.glScissor(scissorX, scissorY, scissorWidth, scissorHeight);
+			scissorEnabled = true;
 		}
 		else if (forcedGuiScale)
 		{
@@ -796,6 +820,21 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 
 		int w;
 
+		for (GuiButton button : this.buttonList)
+		{
+			if (button instanceof GuiCustomButton)
+			{
+				GuiCustomButton customButton = (GuiCustomButton) button;
+
+				if (customButton.b != null)
+				{
+					int[] position = getElementPosition(customButton.b);
+					customButton.x = position[0];
+					customButton.y = position[1];
+				}
+			}
+		}
+
 		for (w = 0; w < this.buttonList.size(); ++w)
 		{
 			((GuiButton) this.buttonList.get(w)).drawButton(this.mc, mouseX, mouseY, partialTicks);
@@ -817,6 +856,11 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 		if (fixedLayout || forcedGuiScale)
 		{
 			GlStateManager.popMatrix();
+		}
+
+		if (scissorEnabled)
+		{
+			GL11.glDisable(GL11.GL_SCISSOR_TEST);
 		}
 	}
 

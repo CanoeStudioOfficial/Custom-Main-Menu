@@ -96,7 +96,11 @@ public final class TextureCache
 
 	private static ITexture create(String textureString)
 	{
-		if (textureString.startsWith("web:"))
+		if (textureString.startsWith("lang:"))
+		{
+			return new TextureLocalized(textureString.substring(5));
+		}
+		else if (textureString.startsWith("web:"))
 		{
 			return new TextureURL(textureString.substring(4, textureString.length()), textureString);
 		}

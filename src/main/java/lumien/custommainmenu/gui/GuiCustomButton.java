@@ -15,7 +15,7 @@ import net.minecraft.client.audio.SoundHandler;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.resources.I18n;
+import net.minecraft.util.text.translation.I18n;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.SoundCategory;
 
@@ -34,7 +34,7 @@ public class GuiCustomButton extends GuiButton
 
 	public GuiCustomButton(int buttonId, Button b, GuiCustom parentScreen)
 	{
-		super(buttonId, b.posX, b.posY, b.width, b.height, b.text instanceof lumien.custommainmenu.lib.texts.TextLocalized ? b.text.get() : I18n.format(b.text.get(), new Object[0]));
+		super(buttonId, b.posX, b.posY, b.width, b.height, b.text instanceof lumien.custommainmenu.lib.texts.TextLocalized ? b.text.get() : I18n.translateToLocal(b.text.get()));
 
 		this.texture = b.texture;
 		this.normalText = b.normalTextColor;
@@ -162,7 +162,20 @@ public class GuiCustomButton extends GuiButton
 			if (alpha > 0)
 			{
 				int textColor = (l & 0xFFFFFF) | (alpha << 24);
-				this.drawCenteredString(fontrenderer, hovered ? localizeText(b.hoverText) : localizeText(b.text), this.x + this.width / 2 + b.textOffsetX, this.y + (this.height - 8) / 2 + b.textOffsetY, textColor, b.shadow);
+				String displayText = hovered ? localizeText(b.hoverText) : localizeText(b.text);
+				int textWidth = fontrenderer.getStringWidth(displayText);
+				float textScale = 1.0F;
+
+				if (textWidth > this.width && textWidth > 0)
+				{
+					textScale = Math.max(0.25F, (this.width - 1.0F) / (float) textWidth);
+				}
+
+				GlStateManager.pushMatrix();
+				GlStateManager.translate(this.x + this.width / 2.0F + b.textOffsetX, this.y + (this.height - 8) / 2.0F + b.textOffsetY, 0.0F);
+				GlStateManager.scale(textScale, textScale, 1.0F);
+				fontrenderer.drawString(displayText, -textWidth / 2.0F, 0.0F, textColor, b.shadow);
+				GlStateManager.popMatrix();
 			}
 
 			GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
@@ -176,7 +189,7 @@ public class GuiCustomButton extends GuiButton
 		{
 			return replaced;
 		}
-		return I18n.format(replaced, new Object[0]);
+		return I18n.translateToLocal(replaced);
 	}
 
 	protected void drawHoveringText(Minecraft mc, List textLines, int x, int y, FontRenderer font)

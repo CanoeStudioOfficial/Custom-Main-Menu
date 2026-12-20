@@ -236,6 +236,11 @@ public class GuiConfig
 	{
 		element.identifier = readIdentifier(jsonObject, fallbackIdentifier);
 		element.anchorElement = readAnchorElement(jsonObject);
+
+		if (jsonObject.has("scrollSpeed"))
+		{
+			element.scrollSpeed = jsonObject.get("scrollSpeed").getAsFloat();
+		}
 	}
 
 	private void loadAlignments(JsonObject jsonObject)
@@ -549,6 +554,7 @@ public class GuiConfig
 	private Button getButton(JsonObject jsonObject)
 	{
 		Button b = new Button(this, getWantedText(jsonObject.get("text")), jsonObject.get("posX").getAsInt(), jsonObject.get("posY").getAsInt(), jsonObject.get("width").getAsInt(), jsonObject.get("height").getAsInt());
+		applyElementIdentity(b, jsonObject, b.name);
 
 		if (jsonObject.has("alignment"))
 		{

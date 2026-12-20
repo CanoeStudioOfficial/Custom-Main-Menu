@@ -7,7 +7,7 @@ This guide is for modpack developers. It explains how to create static backgroun
 - Config file: `config/CustomMainMenu/mainmenu.json`
 - Encoding: UTF-8 (ANSI/GBK is not supported and will fail to load)
 - On first launch, if `mainmenu.json` does not exist, it is generated from the bundled template `assets/custommainmenu/mainmenu_default.json`.
-- Other custom screens use other `.json` files in the same directory; the file name is the screen name (for example `singleplayer.json`).
+- Other custom screens use other `.json` files in the same directory; the file name is the screen name (for example `info.json`). Open them with a button `action` of type `openGui` and `gui` set to `custom.<name>` (for example `custom.info`, `custom.credits`). Note that `openGui` with `singleplayer` opens the vanilla world list, not `singleplayer.json`; use `custom.singleplayer` to open a custom file.
 - Hot reload: press `Ctrl + R` in the main menu to reload configs; press `Ctrl + Shift + R` to reload configs and resource pack textures together.
 
 ## 2. Where to Put Textures
@@ -201,7 +201,7 @@ Config files can provide separate versions per GUI scale:
 - `mainmenu_large.json`: GUI scale 3
 - `mainmenu_auto.json`: auto GUI scale
 
-`mainmenu.json` without a suffix is the standard version. Add the corresponding files if a background needs different dimensions at different GUI scales.
+`mainmenu.json` without a suffix is the standard version. If the scale-specific file for the current GUI scale is missing, the standard `mainmenu.json` is used as a fallback. Add the corresponding files if a background needs different dimensions at different GUI scales.
 
 ## 8. Complete Example
 
@@ -263,8 +263,10 @@ Use `other.window` in the main menu config to customize the game window title an
 }
 ```
 
-- `title`: optional window title.
-- `icon16`, `icon32`, `icon48`, `icon64`, `icon128`: optional PNG window icons from 16×16 up to 128×128. Providing several sizes keeps the icon crisp on 2K/4K and high-DPI taskbars; texture paths follow the same rules as background images.
+- `title`: optional window title; used as a literal string, without `lang:` localization or placeholder replacement.
+- `icon16`, `icon32`, `icon48`, `icon64`, `icon128`: optional PNG window icons from 16×16 up to 128×128. Providing several sizes keeps the icon crisp on 2K/4K and high-DPI taskbars. Icon paths must be resource pack `namespace:path` entries; `web:` URLs are not supported.
+- If `title` or an icon path is written as a JSON array, one entry is chosen randomly at load time.
+- Window icon loading failures do not affect the menu; a warning is written to the log.
 
 ## 10. Entrance Fade-in Animations
 
@@ -332,7 +334,7 @@ Set `forceGuiScale` under `other` to make the screen ignore the player's "GUI Sc
 
 - `width` / `height`: logical design canvas size. All element coordinates are calculated against this fixed canvas, for example `480×270` (16:9).
 - `mode`:
-  - `contain` (default): preserves the canvas aspect ratio and shows it completely; screens with a different aspect ratio get black bars on the sides or top/bottom.
+  - `contain` (default): preserves the canvas aspect ratio and shows it completely; UI elements are scaled around the canvas center and nothing is drawn outside the canvas. When `other.background` is configured, the background still fills the entire screen; without a background or panorama, areas outside the canvas appear black.
   - `stretch`: stretches the canvas to fill the window, distorting the aspect ratio on non-matching screens.
   - `cover`: preserves the aspect ratio and fills the window, cropping the overflow; elements near the screen edges may be clipped.
 - `guiLayout` takes precedence over `forceGuiScale` when both are configured.
@@ -464,9 +466,10 @@ Texts (including translated text from `lang:`) support these placeholders:
 | `#forgeversion#` | Forge version |
 | `#fmlversion#` | FML version |
 | `#mcversion#` | Minecraft version |
+| `#mcpversion#` | MCP version |
 | `#modloadername#` | Mod loader name (`Forge`) |
 | `#modversion:<modid>#` | Version of the specified mod ID |
-| `#packversion#` | Modpack version from `other.packVersion` |
+| `#packversion#` | Modpack version from `other.packVersion` (`unknown` if unset) |
 | `#modsloaded#` / `#modsactive#` | Loaded / active mod count |
 | `#date#` / `#time#` | Date and time |
 | `#username#` | Player name |
@@ -597,3 +600,422 @@ Other buttons, images, and labels can anchor to custom text elements by identifi
 ```
 
 `#element_pos_x:footer.forge#`, `#element_pos_y:footer.forge#`, `#element_width:footer.forge#`, and `#element_height:footer.forge#` resolve to the final layout result of `footer.forge` (including anchoring).
+
+## 16. Actions (`action`) Complete Reference
+
+The `action` field can be used on `buttons` and `labels`, and runs when the button or clickable label is clicked. General structure:
+
+```json
+"action": {
+    "type": "openGui",
+    "gui": "singleplayer"
+}
+```
+
+`type` selects the action type; other fields depend on it. Unknown `type` values are ignored and clicking does nothing.
+
+### Action Type Overview
+
+| `type` | Required fields | Optional fields | Behavior |
+| --- | --- | --- | --- |
+| `openLink` | `link` | — | Open an external link |
+| `openGui` | `gui` | — | Open a vanilla, modded, or custom screen |
+| `connectToServer` | `ip` | `serverName` | Connect directly to a multiplayer server |
+| `loadWorld` | `dirName`, `saveName` | — | Load a local world save |
+| `openFolder` | `folderName` | — | Open a folder inside the game directory |
+| `openModConfig` | `modid` | — | Open a mod's config screen |
+| `refresh` | — | — | Reload the menu config and reopen the main menu |
+| `quit` | — | — | Quit the game |
+
+Note: `openLink` is matched case-sensitively in the source and must be written exactly as `openLink`; other types are case-insensitive, but using the spellings above is recommended.
+
+### `openLink`: Open a Link
+
+```json
+"action": {
+    "type": "openLink",
+    "link": "https://github.com/CanoeStudioOfficial/dev_modpack"
+}
+```
+
+- Shows a confirmation screen first, then opens the link in the system browser.
+- `link` supports placeholder replacement, for example `https://example.com/user/#username#`.
+- Supports links the system can handle, such as `http://` and `https://`.
+
+### `openGui`: Open a Screen
+
+```json
+"action": {
+    "type": "openGui",
+    "gui": "singleplayer"
+}
+```
+
+Supported `gui` values:
+
+| `gui` value | Opened screen |
+| --- | --- |
+| `custom.<name>` | Menu defined by `config/CustomMainMenu/<name>.json`, for example `custom.info`, `custom.credits` |
+| `singleplayer` | World selection (`GuiWorldSelection`) |
+| `singleplayer.createworld` | Create New World (`GuiCreateWorld`) |
+| `multiplayer` | Multiplayer server list (`GuiMultiplayer`) |
+| `mods` | Forge mod list (`GuiModList`) |
+| `options` | Game options (`GuiOptions`) |
+| `languages` | Language selection (`GuiLanguage`) |
+| `options.ressourcepacks` | Resource pack selection (note the source spelling `ressourcepacks` with double `s`) |
+| `options.snooper` | Snooper settings |
+| `options.sounds` | Sound settings |
+| `options.skinsettings` | Skin customization |
+| `options.video` | Video settings |
+| `options.controls` | Controls |
+| `options.multiplayer` | Chat settings (`ScreenChatOptions`) |
+| `mainmenu` | Vanilla main menu; CustomMainMenu intercepts it again and shows the custom main menu |
+| `realms` | Realms screen (when available) |
+| `credits` | Vanilla credits (`GuiWinGame`) |
+
+Unlisted `gui` values do nothing.
+
+### `connectToServer`: Connect to a Server
+
+```json
+"action": {
+    "type": "connectToServer",
+    "ip": "185.150.190.29:25505",
+    "serverName": "HardRock Server"
+}
+```
+
+- `ip`: server address, optionally including port, e.g. `play.example.com:25565`.
+- `serverName`: name shown in the server list; defaults to `Minecraft Server` when omitted.
+- Clicking directly attempts to connect to the server.
+
+### `loadWorld`: Load a World
+
+```json
+"action": {
+    "type": "loadWorld",
+    "dirName": "MyWorld",
+    "saveName": "My World"
+}
+```
+
+- `dirName`: save folder name under `saves`.
+- `saveName`: display name used when loading.
+- Reads `level.dat`, falls back to `level.dat_old` if unreadable.
+- Shows the old-save confirmation screen for legacy Forge data; otherwise starts the integrated server directly.
+
+### `openFolder`: Open a Folder
+
+```json
+"action": {
+    "type": "openFolder",
+    "folderName": "screenshots"
+}
+```
+
+- `folderName`: folder path relative to the game directory (`.minecraft`), e.g. `screenshots`, `logs`, `config`.
+- For safety, the path must resolve inside the game directory and point to an existing folder.
+- Opens with the system file manager; does nothing if unsupported.
+
+### `openModConfig`: Open Mod Config
+
+```json
+"action": {
+    "type": "openModConfig",
+    "modid": "forge"
+}
+```
+
+- `modid`: target mod ID.
+- Uses Forge's `IModGuiFactory` to open the mod's config screen; does nothing if the mod provides no config GUI.
+
+### `refresh`: Reload the Menu
+
+```json
+"action": {
+    "type": "refresh"
+}
+```
+
+- Reloads CustomMainMenu configurations.
+- Holding Left `Shift` while clicking also refreshes Minecraft resources/resource packs.
+- Reopens the main menu after reloading.
+
+### `quit`: Quit the Game
+
+```json
+"action": {
+    "type": "quit"
+}
+```
+
+Closes the Minecraft client immediately.
+
+### 16.1 Wrapping Vanilla/Mod Buttons (`wrappedButton`)
+
+`wrappedButton` is a button field rather than an `action` type. It replaces a button added to the main menu by another mod (for example OpenEye button ID `666`, VersionChecker button ID `404`):
+
+```json
+"buttons": {
+    "open_eye": {
+        "text": "OpenEye",
+        "posX": 0,
+        "posY": -40,
+        "width": 60,
+        "height": 20,
+        "alignment": "bottom_center",
+        "wrappedButton": 666
+    }
+}
+```
+
+How it works:
+
+- Only effective in `mainmenu.json`. CMM lets the vanilla main menu create its buttons first, then removes non-CMM buttons and hands the matching ID button to the `wrappedButton` configuration.
+- The replaced button uses CMM texture, position, fade-in, and text styling. Clicking forwards Forge `ActionPerformedEvent.Pre` / `ActionPerformedEvent.Post` to the original button logic and plays the original button press sound.
+- If no button with that ID exists, the custom button stays hidden without errors.
+- The log prints `Found unsupported button, use a wrapped button to config this. (<ID>)`; `<ID>` is the value to put in `wrappedButton`.
+- For vanilla main menu buttons such as singleplayer, multiplayer, options, and quit, prefer creating custom buttons with `action` instead of relying on `wrappedButton`.
+- Wrapped buttons do not run their own `action` field; the wrapped original button handles the click behavior.
+
+## 17. Complete Configuration Field Reference
+
+### 17.1 Top-Level Structure
+
+| Key | Type | Description |
+| --- | --- | --- |
+| `buttons` | object | Button elements; keys are default element identifiers |
+| `labels` | object | Text elements; keys are default element identifiers |
+| `images` | object | Image elements; keys are default element identifiers |
+| `other` | object | Global background, panorama, window, layout, splash-text config |
+| `alignments` | object | Custom alignment anchors with `factorWidth`, `factorHeight` (0–1) |
+
+Built-in alignments: `top_left`, `top_center`, `top_right`, `left_center`, `center`, `right_center`, `bottom_left`, `bottom_center`, `bottom_right`, `button`.
+
+### 17.2 `buttons` Fields
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `text` | Required | Button text; supports text source syntax (see 17.7) |
+| `posX` / `posY` | Required | Coordinates relative to the alignment anchor |
+| `width` / `height` | Required | Button size |
+| `alignment` | `button` | Alignment anchor |
+| `texture` | None | Button texture; without `hoverTexture` / `disabledTexture`, slices state frames from a spritesheet |
+| `hoverTexture` | None | Hover texture; when set, drawn as a complete image |
+| `disabledTexture` | None | Disabled-state texture |
+| `imageWidth` / `imageHeight` | `width` / `height` | Single-frame size in spritesheet mode |
+| `normalTextColor` | `14737632` | Normal text color (RGB/ARGB) |
+| `hoverTextColor` | `16777120` | Hover text color |
+| `shadow` | `true` | Draw text shadow |
+| `textOffsetX` / `textOffsetY` | `0` | Text offset |
+| `hoverText` | Same as `text` | Text shown while hovering |
+| `tooltip` | None | Hover tooltip; supports multiple lines |
+| `action` | None | Click action, see section 16 |
+| `pressSound` | Vanilla button sound | Press sound resource path |
+| `hoverSound` | None | Hover sound resource path |
+| `fadeInDelay` / `fadeInDuration` | `0` | Entrance fade delay/duration in seconds; not clickable until fade completes |
+| `scrollSpeed` | `0` | Vertical scroll speed in GUI pixels per second; positive scrolls upward |
+| `identifier` | JSON key | Unique element ID; accepts `instance_identifier` and `id` |
+| `anchorElement` | None | Anchor to another element ID; accepts `anchor_point_element` |
+| `wrappedButton` | None | Wrap and replace a mod/vanilla button ID on the main menu, see section 16.1 |
+
+Additional notes:
+
+- The default `button` alignment means horizontally centered at 25% of the height (`factorWidth = 0.5`, `factorHeight = 0.25`).
+- If a button's key is exactly `language` and no `texture` is configured, it is drawn using the vanilla language button style without custom text; configure `texture` and `action` normally instead.
+
+### 17.3 `labels` Fields
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `text` | Required | Display text; supports text source syntax |
+| `posX` / `posY` | Required | Coordinates relative to the alignment anchor |
+| `alignment` | `top_left` | Alignment anchor |
+| `anchor` | `start` | Text's own alignment: `start`, `middle`, `end` |
+| `color` | `-1` (white) | Normal text color |
+| `hoverColor` | Same as `color` | Hover text color |
+| `hoverText` | Same as `text` | Text shown while hovering |
+| `fontSize` | `1` | Font scale |
+| `action` | None | Click action, see section 16 |
+| `pressSound` | None | Press sound |
+| `hoverSound` | None | Hover sound |
+| `fadeInDelay` / `fadeInDuration` | `0` | Entrance fade delay/duration in seconds |
+| `scrollSpeed` | `0` | Vertical scroll speed in GUI pixels per second; positive scrolls upward; combine with `alignment: top_center` and `anchor: middle` for scrolling credits |
+| `identifier` | JSON key | Unique element ID |
+| `anchorElement` | None | Anchor to another element ID |
+
+Labels have no `tooltip` field; use `hoverText` instead. Labels are drawn with a shadow by default.
+
+Special key:
+
+- If the JSON key of a label is exactly `fml`, its `text` is automatically replaced with the Forge/FML branding list (Forge, FML, Minecraft versions, etc. as multi-line text), overriding the configured `text`. This is useful for bottom-left version info. The key must be exactly `fml`.
+
+### 17.4 `images` Fields
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `image` | One of `image` / `slideshow` | Static image texture |
+| `slideshow` | One of `image` / `slideshow` | Slideshow object with `images`, `displayDuration`, `fadeDuration`, `shuffle` |
+| `hoverImage` | None | Image shown while hovering |
+| `posX` / `posY` | Required | Coordinates relative to the alignment anchor |
+| `width` / `height` | Required | Display size |
+| `alignment` | `top_left` | Alignment anchor |
+| `fadeInDelay` / `fadeInDuration` | `0` | Entrance fade delay/duration in seconds |
+| `scrollSpeed` | `0` | Vertical scroll speed in GUI pixels per second; positive scrolls upward |
+| `identifier` | JSON key | Unique element ID |
+| `anchorElement` | None | Anchor to another element ID |
+
+### 17.5 `other` Global Fields
+
+| Field | Description |
+| --- | --- |
+| `background` | Background object or string `"options"`; object supports `image`, `mode`, `slideshow` |
+| `panorama` | Panorama object: `images` (`%c` template), `blur`, `gradient`, `animate`, `animationSpeed`, `position`, `synced` |
+| `splash-text` | Splash text: `posX`, `posY`, `color`, `alignment`, `texts`, `synced`, legacy `file` |
+| `window` | Window settings: `title`, `icon16`, `icon32`, `icon48`, `icon64`, `icon128` |
+| `guiLayout` | Fixed layout canvas: `width`, `height`, `mode` (`contain` default / `cover` / `stretch`) |
+| `forceGuiScale` | Forced GUI scale; ignored when `guiLayout` is configured |
+| `packVersion` | Modpack version string used by `#packversion#` |
+
+`background.mode` supports `fill` (default), `stretch`, `center`, `tile` (case-insensitive).
+`background.slideshow` supports `images`, `displayDuration` (default 60 ticks), `fadeDuration` (default 20 ticks), `shuffle`, `synced`.
+
+### 17.6 `alignments` Custom Alignments
+
+```json
+"alignments": {
+    "my_anchor": {
+        "factorWidth": 0.5,
+        "factorHeight": 0.25
+    }
+}
+```
+
+`factorWidth`: 0 left, 0.5 center, 1 right; `factorHeight`: 0 top, 0.5 center, 1 bottom. Final position is `screenWidth * factorWidth + posX` and `screenHeight * factorHeight + posY`.
+
+### 17.7 Text Source Syntax
+
+Any text field (`text`, `hoverText`, `tooltip`, etc.) accepts:
+
+| Syntax | Description |
+| --- | --- |
+| `"Plain text"` | Plain text; buttons and tooltips still try it as a vanilla translation key, labels display it literally |
+| `"lang:key"` / `"i18n:key"` | Translation key from the current language file |
+| `"web:https://..."` | Fetch text from a URL, no automatic refresh by default |
+| `"file:path"` | Read text from a resource pack text file |
+| `["a", "b", "c"]` | Pick a random entry from the array at load time |
+| `{"type":"localization","key":"..."}` | Localized text object; `type` can also be `lang` |
+| `{"type":"web","url":"...","refreshInterval":200}` | Remote text, optional `refreshInterval` in ticks |
+| `{"type":"file","location":"..."}` | Resource pack text file object |
+
+- In `.lang` files, literal `\n` is converted to a newline, e.g. `tooltip=Line 1\nLine 2`.
+- Text rendering performs the `#...#` placeholder replacement described in section 14.
+- Text supports Minecraft `§` color/formatting codes (such as `§c` red, `§l` bold, `§r` reset); `&` codes are not supported and `&c` etc. are shown literally.
+- `web:` text loads asynchronously on a background thread and is an empty string until loaded; multiple lines are joined with newlines. `refreshInterval` only takes effect when it is at least 60 ticks, and it never starts multiple download threads at once.
+- `file:` text caches its content after the first read and returns an empty string if the resource is missing.
+- Random array selection also applies to other string-read fields beyond text, including `texture`, `hoverTexture`, `disabledTexture`, `pressSound`, `hoverSound`, `window.title`, `window.icon*`, and `panorama.images`.
+
+### 17.8 Texture Source Syntax
+
+| Syntax | Description |
+| --- | --- |
+| `"namespace:textures/..."` | Minecraft resource pack texture, e.g. `sofmenu:textures/menu/logo.png` |
+| `"lang:namespace:textures/...#lang#..."` | Select texture by current game language; `#lang#` is replaced with codes like `zh_cn`, `en_us` |
+| `"web:https://..."` | Asynchronously loaded remote image |
+| `"....apng"` | Loaded as an APNG animation when the path ends with `.apng` |
+
+Localized texture example:
+
+```json
+"logo": {
+    "image": "lang:sofmenu:textures/menu/cmm/tfch/logo_#lang#.png",
+    "posX": -152,
+    "posY": -120,
+    "width": 304,
+    "height": 112,
+    "alignment": "center"
+}
+```
+
+Corresponding resource files:
+
+- `assets/sofmenu/textures/menu/cmm/tfch/logo_zh_cn.png`
+- `assets/sofmenu/textures/menu/cmm/tfch/logo_en_us.png`
+
+Resolution rules:
+
+1. First uses the path for the current game language code, such as `zh_cn` for Simplified Chinese or `en_us` for English.
+2. If the resource for the current language does not exist, it falls back to the `en_us` path.
+3. If the `en_us` path also does not exist, it is handled as a normal missing texture.
+4. Changing language does not require reloading the config; the menu re-resolves the localized texture on render.
+5. Works for all texture fields: `image`, `hoverImage`, `texture`, `hoverTexture`, `disabledTexture`, `background`, slideshows, panoramas, etc. Paths must be resource pack textures; `web:` URLs are not supported.
+
+Texture paths should include the full `textures/...` part; omitting the `.png` extension can still resolve through the vanilla resource system, but keeping full paths is recommended.
+
+## 18. Splash Text (`other.splash-text`)
+
+`other.splash-text` adds a vanilla-style random splash text (yellow tilted text) to the main menu.
+
+```json
+{
+    "other": {
+        "splash-text": {
+            "posX": 0,
+            "posY": 20,
+            "color": -256,
+            "alignment": "top_center",
+            "texts": "Hello!\nWelcome to My Pack!\nHave fun!",
+            "synced": false
+        }
+    }
+}
+```
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `posX` / `posY` | Required | Coordinates relative to the alignment anchor |
+| `alignment` | `top_center` | Alignment anchor |
+| `color` | `-256` (yellow) | Splash text color |
+| `texts` | `texts/splashes.txt` | Candidate splash lines; supports text source syntax from 17.7; split by `\n`, one line chosen randomly each time the screen opens |
+| `synced` | `false` | When `true`, uses the splash currently selected by the main menu; useful for other custom screens; keep `false` on the main menu itself |
+| `file` | None | Legacy compatibility field; directly specifies a resource pack text file path such as `mypack:texts/splashes.txt` |
+| `identifier` | `splash-text` | Unique element identifier, same identifier system as other elements |
+| `anchorElement` | None | Anchor to another element ID |
+
+Notes:
+
+- Splash text is always tilted `-20°` and has a slight breathing scale animation; overly long text is automatically scaled down to fit the screen width.
+- Draw order is after `images` and before `labels` and `buttons`.
+- When `splash-text` is configured, the following dates temporarily override it with vanilla special splash text: November 9, June 1, December 24, January 1, and October 31.
+- No splash text is shown when `splash-text` is not configured.
+
+## 19. Hot Reload, Error Handling, and Behavior Details
+
+### Hot Reload
+
+- Pressing `Ctrl + R` (left Ctrl) on the main menu reloads all `.json` files under `config/CustomMainMenu/` and reopens the main menu.
+- Holding Left `Shift` (`Ctrl + Shift + R`) also refreshes Minecraft resource packs and the resource manager.
+- If a reload fails, the old configuration is kept instead of leaving a half-loaded menu. The menu shows a red `Error loading config file, see console for more information` message for 5 seconds, and details are written to the log.
+- If a config file cannot be parsed on first launch, startup is aborted with an exception in the log; after editing configs, it is recommended to verify them in-game with `Ctrl + R` first.
+- A successful reload clears the texture cache; GPU textures for network images/APNGs used by the old configuration are queued for release on following client ticks.
+
+### Resource Loading and Fault Tolerance
+
+- All configuration JSON files must be UTF-8 encoded (ANSI/GBK is not supported).
+- `mainmenu.json` is loaded before other `.json` files; features on other screens such as `synced` splash text and `synced` slideshows depend on the main menu configuration.
+- Missing or failed textures use a transparent placeholder and are recorded as failed so they are not retried every frame.
+- `web:` images load asynchronously in the background without blocking the menu; they are not displayed until loading completes.
+- With a fixed `guiLayout`, `other.background` and its slideshow fill the entire window instead of being limited by the 480×270 canvas.
+
+### Sounds
+
+- `pressSound` and `hoverSound` use Minecraft sound event IDs in `namespace:path` form, such as `minecraft:ui.button.click` or `mypack:menu.click` defined in a resource pack's `sounds.json`.
+- When `pressSound` is omitted, buttons use the vanilla button click sound.
+- `hoverSound` plays when the mouse enters a button or label region, with fixed volume and pitch `1.0`.
+- Buttons do not trigger hover or click sounds until their fade-in completes.
+
+### Clicking, Hovering, and Tooltips
+
+- `labels` with an `action` are clickable and support `pressSound` and `hoverSound`.
+- `hoverText`, `hoverColor`, and `hoverImage` only take effect while the mouse is inside the element; buttons do not enter hover state until fade-in completes.
+- Button `tooltip` is shown only while hovered and supports multi-line text with `\n`.

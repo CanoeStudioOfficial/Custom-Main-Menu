@@ -99,6 +99,13 @@ public class GuiCustomLabel extends Gui
 			return;
 		}
 
+		if (parent != null)
+		{
+			int[] position = parent.getElementPosition(text);
+			posX = position[0];
+			posY = position[1];
+		}
+
 		int alpha = (int) (fadeAlpha * 255.0F + 0.5F);
 		if (alpha > 255)
 		{
