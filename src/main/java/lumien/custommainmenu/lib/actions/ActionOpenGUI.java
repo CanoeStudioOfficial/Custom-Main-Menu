@@ -65,6 +65,15 @@ public class ActionOpenGUI implements IAction
 			{
 				gui = new GuiOptions(menu, menu.mc.gameSettings);
 			}
+			else if (guiName.equalsIgnoreCase("accessibility"))
+			{
+				gui = createAccessibilityScreen();
+
+				if (gui == null)
+				{
+					gui = new GuiOptions(menu, menu.mc.gameSettings);
+				}
+			}
 			else if (guiName.equalsIgnoreCase("languages"))
 			{
 				gui = new GuiLanguage(menu, menu.mc.gameSettings, menu.mc.getLanguageManager());
@@ -117,6 +126,26 @@ public class ActionOpenGUI implements IAction
 			Minecraft.getMinecraft().displayGuiScreen(gui);
 		}
 
+	}
+
+	private GuiScreen createAccessibilityScreen()
+	{
+		try
+		{
+			Class<?> screenClass = Class.forName("com.canoestudio.retrofuturecore.presentation.client.AccessibilityOnboarding$Screen");
+			Object screen = screenClass.getDeclaredConstructor().newInstance();
+
+			if (screen instanceof GuiScreen)
+			{
+				return (GuiScreen) screen;
+			}
+		}
+		catch (Throwable t)
+		{
+			// RetroFutureCore is not installed or its accessibility screen is unavailable
+		}
+
+		return null;
 	}
 
 }

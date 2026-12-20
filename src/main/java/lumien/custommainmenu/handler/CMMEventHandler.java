@@ -13,6 +13,7 @@ import lumien.custommainmenu.gui.GuiCustomButton;
 import lumien.custommainmenu.gui.GuiCustomWrappedButton;
 import lumien.custommainmenu.gui.GuiFakeMain;
 import lumien.custommainmenu.lib.Reference;
+import lumien.custommainmenu.util.ServerStatusCache;
 import lumien.custommainmenu.util.WindowCustomizer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
@@ -169,6 +170,7 @@ public class CMMEventHandler
 	{
 		if (event.phase == TickEvent.Phase.END)
 		{
+			ServerStatusCache.tick();
 			CustomMainMenu.INSTANCE.processPendingTextureReleases();
 
 			if (CustomMainMenu.INSTANCE.config != null)

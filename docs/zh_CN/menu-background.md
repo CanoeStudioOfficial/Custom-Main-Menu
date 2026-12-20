@@ -334,7 +334,7 @@ resourcepacks/MyMenuPack/
 
 - `width` / `height`：设计画布的逻辑宽高，所有元素坐标按这个固定画布计算，例如 `480×270`（16:9）。
 - `mode`：
-  - `contain`（默认）：保持画布宽高比并完整显示，UI 元素按画布居中缩放，画布以外的区域不会绘制 UI。配置了 `other.background` 时背景仍会铺满整个屏幕；没有背景或全景时画布外显示黑色。
+  - `contain`（默认）：保持画布宽高比并完整显示，UI 元素按画布居中缩放，画布以外的区域不会绘制 UI；超出画布的元素会被裁剪，适合滚动文字/名单等效果。配置了 `other.background` 时背景仍会铺满整个屏幕；没有背景或全景时画布外显示黑色。
   - `stretch`：拉伸铺满整个窗口，但宽高比不同时画面会变形。
   - `cover`：保持比例铺满窗口，多出的部分会被裁切，贴近屏幕边缘的元素可能被裁掉。
 - `guiLayout` 的优先级高于 `forceGuiScale`，同时配置时使用 `guiLayout`。
@@ -477,6 +477,9 @@ dwm.fm.copyright=Copyright Mojang AB. Do not distribute!
 | `#element_pos_y:<标识>#` | 元素最终 Y 坐标 |
 | `#element_width:<标识>#` | 元素宽度 |
 | `#element_height:<标识>#` | 元素高度 |
+| `#serverstatus:<ip:port>#` | 指定服务器的在线状态；在线时附带玩家数量，例如 `在线 3/20`，每 30 秒自动刷新 |
+
+`#serverstatus:` 会异步 ping 服务器，不会阻塞界面渲染；服务器离线时显示本地化的离线文本。对应的语言键为 `dwm.fm.tfch.server_status.pinging`、`.online`、`.offline`。
 
 `other.packVersion` 示例：
 
@@ -672,6 +675,7 @@ dwm.fm.footer.pack=Modpack Version #packversion#
 | `mainmenu` | 原版主菜单；客户端会再次被 CustomMainMenu 接管为自定义主菜单 |
 | `realms` | Realms 界面（需要 Realms 可用） |
 | `credits` | 原版制作人员名单界面（`GuiWinGame`） |
+| `accessibility` | RetroFutureCore 的辅助功能引导界面（`AccessibilityOnboarding$Screen`）；未安装该模组时回退到游戏设置界面 |
 
 未列出的 `gui` 值不会执行任何操作。
 
@@ -825,6 +829,7 @@ dwm.fm.footer.pack=Modpack Version #packversion#
 
 - 默认对齐 `button` 表示水平居中、垂直位于 25% 高度处（`factorWidth = 0.5`、`factorHeight = 0.25`）。
 - 按钮键名恰好为 `language` 且没有配置 `texture` 时，会按原版语言按钮样式绘制，不绘制自定义文字；建议正常配置 `texture` 和 `action`。
+- 按钮文字宽度超过按钮宽度时会自动等比缩小以适应按钮（最小缩放约 0.25 倍），不会溢出按钮边缘；未超出时保持原字号。
 
 ### 17.3 `labels` 文字字段
 
@@ -983,6 +988,7 @@ dwm.fm.footer.pack=Modpack Version #packversion#
 | `file` | 无 | 旧版兼容字段，直接指定资源包内的标语文本文件路径，例如 `mypack:texts/splashes.txt` |
 | `identifier` | `splash-text` | 元素唯一标识，支持与其他元素相同的标识机制 |
 | `anchorElement` | 无 | 锚定到其他元素标识 |
+| `scrollSpeed` | `0` | 垂直滚动速度（GUI 像素/秒），正值向上滚动 |
 
 说明：
 
@@ -1021,3 +1027,43 @@ dwm.fm.footer.pack=Modpack Version #packversion#
 - `labels` 配置 `action` 后同样可以点击，并支持 `pressSound`、`hoverSound`。
 - `hoverText`、`hoverColor`、`hoverImage` 只在鼠标位于元素区域内时生效；按钮在淡入完成前不会进入悬停状态。
 - 按钮 `tooltip` 只在悬停时显示，支持 `\n` 多行文本。
+
+## 20. 滚动文字与致谢名单示例
+
+所有元素（`labels`、`buttons`、`images`、`splash-text`）都支持 `scrollSpeed` 字段，单位为 GUI 像素/秒，正值向上滚动。配合 `alignment: "top_center"`、`anchor: "middle"` 和固定画布裁剪，可以制作类似原版制作人员名单的滚动致谢界面：
+
+```json
+"labels": {
+    "title": {
+        "text" : "lang:example.credits.title",
+        "posX" : 0,
+        "posY" : 282,
+        "color" : -16777216,
+        "fontSize" : 1.4,
+        "alignment" : "top_center",
+        "anchor" : "middle",
+        "fadeInDuration" : 0.8,
+        "scrollSpeed" : 20.0
+    },
+    "line_1": {
+        "text" : "lang:example.credits.line1",
+        "posX" : 0,
+        "posY" : 314,
+        "color" : -16777216,
+        "fontSize" : 0.82,
+        "alignment" : "top_center",
+        "anchor" : "middle",
+        "fadeInDuration" : 0.8,
+        "scrollSpeed" : 20.0
+    }
+}
+```
+
+说明：
+
+- `posY` 设为 `282` 等大于画布高度 `270` 的值，文字会从画布下方进入，再按 `scrollSpeed` 向上移动。
+- 同一组滚动标签使用相同的 `scrollSpeed`，行距保持不变；标题和正文可用不同 `fontSize`、`color`。
+- 固定布局 `guiLayout` 会裁剪画布外的内容，滚动文字不会溢出到画布外的黑边区域。
+- 返回按钮不设置 `scrollSpeed`，即可固定在原位不随文字滚动。
+- 被锚定的元素会跟随目标元素一起滚动；如果自身也设置 `scrollSpeed`，会在跟随的基础上叠加自身滚动。
+- 每次重新打开该界面时，滚动位置会从 0 重新开始。

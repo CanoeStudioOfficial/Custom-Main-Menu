@@ -334,7 +334,7 @@ Set `forceGuiScale` under `other` to make the screen ignore the player's "GUI Sc
 
 - `width` / `height`: logical design canvas size. All element coordinates are calculated against this fixed canvas, for example `480×270` (16:9).
 - `mode`:
-  - `contain` (default): preserves the canvas aspect ratio and shows it completely; UI elements are scaled around the canvas center and nothing is drawn outside the canvas. When `other.background` is configured, the background still fills the entire screen; without a background or panorama, areas outside the canvas appear black.
+  - `contain` (default): preserves the canvas aspect ratio and shows it completely; UI elements are scaled around the canvas center and nothing is drawn outside the canvas. Elements extending past the canvas are clipped, which is useful for scrolling text/credits. When `other.background` is configured, the background still fills the entire screen; without a background or panorama, areas outside the canvas appear black.
   - `stretch`: stretches the canvas to fill the window, distorting the aspect ratio on non-matching screens.
   - `cover`: preserves the aspect ratio and fills the window, cropping the overflow; elements near the screen edges may be clipped.
 - `guiLayout` takes precedence over `forceGuiScale` when both are configured.
@@ -477,6 +477,9 @@ Texts (including translated text from `lang:`) support these placeholders:
 | `#element_pos_y:<identifier>#` | Final Y coordinate of an element |
 | `#element_width:<identifier>#` | Element width |
 | `#element_height:<identifier>#` | Element height |
+| `#serverstatus:<ip:port>#` | Online status of the given server; appends player count when online, e.g. `Online 3/20`; refreshes every 30 seconds |
+
+`#serverstatus:` pings the server asynchronously without blocking rendering. Localized status texts use `dwm.fm.tfch.server_status.pinging`, `.online`, and `.offline`.
 
 `other.packVersion` example:
 
@@ -672,6 +675,7 @@ Supported `gui` values:
 | `mainmenu` | Vanilla main menu; CustomMainMenu intercepts it again and shows the custom main menu |
 | `realms` | Realms screen (when available) |
 | `credits` | Vanilla credits (`GuiWinGame`) |
+| `accessibility` | RetroFutureCore accessibility onboarding screen (`AccessibilityOnboarding$Screen`); falls back to game options if the mod is not installed |
 
 Unlisted `gui` values do nothing.
 
@@ -823,6 +827,7 @@ Additional notes:
 
 - The default `button` alignment means horizontally centered at 25% of the height (`factorWidth = 0.5`, `factorHeight = 0.25`).
 - If a button's key is exactly `language` and no `texture` is configured, it is drawn using the vanilla language button style without custom text; configure `texture` and `action` normally instead.
+- If button text is wider than the button, it is automatically scaled down proportionally to fit (down to about 0.25×); text that already fits keeps its normal size.
 
 ### 17.3 `labels` Fields
 
@@ -981,6 +986,7 @@ Texture paths should include the full `textures/...` part; omitting the `.png` e
 | `file` | None | Legacy compatibility field; directly specifies a resource pack text file path such as `mypack:texts/splashes.txt` |
 | `identifier` | `splash-text` | Unique element identifier, same identifier system as other elements |
 | `anchorElement` | None | Anchor to another element ID |
+| `scrollSpeed` | `0` | Vertical scroll speed in GUI pixels per second; positive scrolls upward |
 
 Notes:
 
@@ -1019,3 +1025,43 @@ Notes:
 - `labels` with an `action` are clickable and support `pressSound` and `hoverSound`.
 - `hoverText`, `hoverColor`, and `hoverImage` only take effect while the mouse is inside the element; buttons do not enter hover state until fade-in completes.
 - Button `tooltip` is shown only while hovered and supports multi-line text with `\n`.
+
+## 20. Scrolling Text and Credits Example
+
+All elements (`labels`, `buttons`, `images`, `splash-text`) support `scrollSpeed` in GUI pixels per second; positive values scroll upward. Combined with `alignment: "top_center"`, `anchor: "middle"`, and fixed-canvas clipping, this can create a vanilla-style scrolling credits screen:
+
+```json
+"labels": {
+    "title": {
+        "text" : "lang:example.credits.title",
+        "posX" : 0,
+        "posY" : 282,
+        "color" : -16777216,
+        "fontSize" : 1.4,
+        "alignment" : "top_center",
+        "anchor" : "middle",
+        "fadeInDuration" : 0.8,
+        "scrollSpeed" : 20.0
+    },
+    "line_1": {
+        "text" : "lang:example.credits.line1",
+        "posX" : 0,
+        "posY" : 314,
+        "color" : -16777216,
+        "fontSize" : 0.82,
+        "alignment" : "top_center",
+        "anchor" : "middle",
+        "fadeInDuration" : 0.8,
+        "scrollSpeed" : 20.0
+    }
+}
+```
+
+Notes:
+
+- Setting `posY` above the canvas height (`270`), such as `282`, makes text enter from below and move upward at `scrollSpeed`.
+- Labels in the same scrolling group should use the same `scrollSpeed` to keep line spacing; titles and body text can use different `fontSize` and `color`.
+- Fixed `guiLayout` clips content outside the canvas, so scrolling text does not spill into letterbox areas.
+- A back button without `scrollSpeed` stays fixed in place.
+- Anchored elements move together with their target; if the child also sets `scrollSpeed`, its own scroll is added on top.
+- Scrolling restarts from 0 every time the screen is reopened.

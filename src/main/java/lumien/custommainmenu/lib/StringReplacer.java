@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 
 import lumien.custommainmenu.CustomMainMenu;
 import lumien.custommainmenu.gui.GuiCustom;
+import lumien.custommainmenu.util.ServerStatusCache;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.ForgeVersion;
 import net.minecraftforge.fml.common.Loader;
@@ -23,6 +24,7 @@ public class StringReplacer
 
 	private static final Pattern ELEMENT_PLACEHOLDER_PATTERN = Pattern.compile("#element_(pos_x|pos_y|width|height):([^#]+)#");
 	private static final Pattern MOD_VERSION_PLACEHOLDER_PATTERN = Pattern.compile("#modversion:([^#]+)#");
+	private static final Pattern SERVER_STATUS_PLACEHOLDER_PATTERN = Pattern.compile("#serverstatus:([^#]+)#");
 
 	static Field mcpversionField;
 	static Field mcversionField;
@@ -63,8 +65,29 @@ public class StringReplacer
 
 		replaced = replaceModVersionPlaceholders(replaced);
 		replaced = replaceElementPlaceholders(replaced);
+		replaced = replaceServerStatusPlaceholders(replaced);
 
 		return replaced;
+	}
+
+	private static String replaceServerStatusPlaceholders(String source)
+	{
+		if (!source.contains("#serverstatus:"))
+		{
+			return source;
+		}
+
+		Matcher matcher = SERVER_STATUS_PLACEHOLDER_PATTERN.matcher(source);
+		StringBuffer buffer = new StringBuffer();
+
+		while (matcher.find())
+		{
+			String status = ServerStatusCache.getStatus(matcher.group(1));
+			matcher.appendReplacement(buffer, Matcher.quoteReplacement(status));
+		}
+
+		matcher.appendTail(buffer);
+		return buffer.toString();
 	}
 
 	private static String getPackVersion()
