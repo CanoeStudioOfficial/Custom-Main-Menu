@@ -65,6 +65,10 @@ public class GuiConfig
 	public Panorama panorama;
 	public Background background;
 
+	public String windowTitle;
+	public String windowIcon16;
+	public String windowIcon32;
+
 	// Web URLs
 	public List<TextURL> textUrls = new ArrayList<TextURL>();
 
@@ -105,6 +109,9 @@ public class GuiConfig
 		splashText = null;
 		panorama = null;
 		background = null;
+		windowTitle = null;
+		windowIcon16 = null;
+		windowIcon32 = null;
 
 		if (jsonObject.has("buttons"))
 			loadButtons(jsonObject);
@@ -280,6 +287,25 @@ public class GuiConfig
 				}
 			}
 		}
+
+		JsonObject windowObject = (JsonObject) other.get("window");
+		if (windowObject != null)
+		{
+			if (windowObject.has("title"))
+			{
+				windowTitle = getStringPlease(windowObject.get("title"));
+			}
+
+			if (windowObject.has("icon16"))
+			{
+				windowIcon16 = getStringPlease(windowObject.get("icon16"));
+			}
+
+			if (windowObject.has("icon32"))
+			{
+				windowIcon32 = getStringPlease(windowObject.get("icon32"));
+			}
+		}
 	}
 
 	private void loadImages(JsonObject jsonObject)
@@ -352,6 +378,16 @@ public class GuiConfig
 			b.setTexture(getWantedTexture(getStringPlease(jsonObject.get("texture"))));
 		}
 
+		if (jsonObject.has("hoverTexture"))
+		{
+			b.setHoverTexture(getWantedTexture(getStringPlease(jsonObject.get("hoverTexture"))));
+		}
+
+		if (jsonObject.has("disabledTexture"))
+		{
+			b.setDisabledTexture(getWantedTexture(getStringPlease(jsonObject.get("disabledTexture"))));
+		}
+
 		if (jsonObject.has("normalTextColor"))
 		{
 			b.normalTextColor = jsonObject.get("normalTextColor").getAsInt();
@@ -419,6 +455,16 @@ public class GuiConfig
 			b.textOffsetY = jsonObject.get("textOffsetY").getAsInt();
 		}
 
+		if (jsonObject.has("fadeInDelay"))
+		{
+			b.fadeInDelay = jsonObject.get("fadeInDelay").getAsFloat();
+		}
+
+		if (jsonObject.has("fadeInDuration"))
+		{
+			b.fadeInDuration = jsonObject.get("fadeInDuration").getAsFloat();
+		}
+
 		return b;
 	}
 
@@ -477,6 +523,16 @@ public class GuiConfig
 		else
 		{
 			throw new RuntimeException("Images either need an image or slideshow property");
+		}
+
+		if (jsonObject.has("fadeInDelay"))
+		{
+			image.fadeInDelay = jsonObject.get("fadeInDelay").getAsFloat();
+		}
+
+		if (jsonObject.has("fadeInDuration"))
+		{
+			image.fadeInDuration = jsonObject.get("fadeInDuration").getAsFloat();
 		}
 
 		return image;
@@ -544,6 +600,16 @@ public class GuiConfig
 			{
 				label.anchor = ANCHOR.END;
 			}
+		}
+
+		if (jsonObject.has("fadeInDelay"))
+		{
+			label.fadeInDelay = jsonObject.get("fadeInDelay").getAsFloat();
+		}
+
+		if (jsonObject.has("fadeInDuration"))
+		{
+			label.fadeInDuration = jsonObject.get("fadeInDuration").getAsFloat();
 		}
 
 		return label;

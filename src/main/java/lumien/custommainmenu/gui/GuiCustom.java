@@ -86,6 +86,9 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 
 	private boolean loadedSplashText;
 
+	private long openedAt;
+	private boolean isOpen;
+
 	public GuiCustom(GuiConfig guiConfig)
 	{
 		super();
@@ -93,6 +96,36 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 		this.guiConfig = guiConfig;
 		this.rand = new Random();
 		this.loadedSplashText = false;
+	}
+
+	@Override
+	public void onGuiClosed()
+	{
+		this.isOpen = false;
+		super.onGuiClosed();
+	}
+
+	public float getFadeAlpha(float delay, float duration)
+	{
+		if (delay <= 0.0F && duration <= 0.0F)
+		{
+			return 1.0F;
+		}
+
+		float elapsed = (System.currentTimeMillis() - this.openedAt) / 1000.0F;
+
+		if (elapsed < delay)
+		{
+			return 0.0F;
+		}
+
+		if (duration <= 0.0F)
+		{
+			return 1.0F;
+		}
+
+		float alpha = (elapsed - delay) / duration;
+		return alpha > 1.0F ? 1.0F : (alpha < 0.0F ? 0.0F : alpha);
 	}
 
 	public List<GuiButton> getButtonList()
@@ -115,6 +148,12 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 	@Override
 	public void initGui()
 	{
+		if (!this.isOpen)
+		{
+			this.openedAt = System.currentTimeMillis();
+			this.isOpen = true;
+		}
+
 		GlStateManager.disableTexture2D();
 		GlStateManager.enableBlend();
 		GlStateManager.disableAlpha();
@@ -177,7 +216,7 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 			}
 			else
 			{
-				this.buttonList.add(alignButton(b, new GuiCustomButton(idCounter, b)));
+				this.buttonList.add(alignButton(b, new GuiCustomButton(idCounter, b, this)));
 				idCounter++;
 			}
 		}
@@ -369,29 +408,34 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 		// Images
 		for (Image i : guiConfig.customImages)
 		{
+			float fadeAlpha = getFadeAlpha(i.fadeInDelay, i.fadeInDuration);
+			if (fadeAlpha <= 0.0F)
+			{
+				continue;
+			}
+
 			int posX = modX(i.posX, i.alignment);
 			int posY = modY(i.posY, i.alignment);
 
 			if (i.ichBinEineSlideshow)
 			{
+				GlStateManager.color(1.0F, 1.0F, 1.0F, fadeAlpha);
 				i.slideShow.getCurrentResource1().bind();
 				RenderUtil.drawCompleteImage(posX, posY, i.width, i.height);
 
 				if (i.slideShow.fading())
 				{
-					GlStateManager.enableBlend();
 					i.slideShow.getCurrentResource2().bind();
 
-					GlStateManager.color(1.0F, 1.0F, 1.0F, i.slideShow.getAlphaFade(partialTicks));
+					GlStateManager.color(1.0F, 1.0F, 1.0F, fadeAlpha * i.slideShow.getAlphaFade(partialTicks));
 					RenderUtil.drawCompleteImage(posX, posY, i.width, i.height);
-					GlStateManager.disableBlend();
-
-					GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
 				}
 			}
 			else
 			{
-				if (i.hoverImage != null && mouseX >= posX && mouseX <= posX + i.width && mouseY >= posY && mouseY <= posY + i.height)
+				GlStateManager.color(1.0F, 1.0F, 1.0F, fadeAlpha);
+
+				if (i.hoverImage != null && fadeAlpha >= 1.0F && mouseX >= posX && mouseX <= posX + i.width && mouseY >= posY && mouseY <= posY + i.height)
 				{
 					i.hoverImage.bind();
 				}
@@ -402,6 +446,8 @@ public class GuiCustom extends GuiScreen implements GuiYesNoCallback
 
 				RenderUtil.drawCompleteImage(posX, posY, i.width, i.height);
 			}
+
+			GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
 		}
 		GlStateManager.disableBlend();
 

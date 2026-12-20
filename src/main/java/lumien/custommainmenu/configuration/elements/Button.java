@@ -23,6 +23,8 @@ public class Button extends Element
 	public int imageHeight;
 	
 	public ITexture texture;
+	public ITexture hoverTexture;
+	public ITexture disabledTexture;
 	
 	public int normalTextColor;
 	public int hoverTextColor;
@@ -35,6 +37,9 @@ public class Button extends Element
 	public int textOffsetY;
 	
 	public int wrappedButtonID;
+
+	public float fadeInDelay;
+	public float fadeInDuration;
 
 	public Button(GuiConfig parent,IText text, int posX, int posY, int width, int height, Alignment alignment)
 	{
@@ -92,6 +97,18 @@ public class Button extends Element
 	public Button setTexture(ITexture texture)
 	{
 		this.texture = texture;
+		return this;
+	}
+
+	public Button setHoverTexture(ITexture hoverTexture)
+	{
+		this.hoverTexture = hoverTexture;
+		return this;
+	}
+
+	public Button setDisabledTexture(ITexture disabledTexture)
+	{
+		this.disabledTexture = disabledTexture;
 		return this;
 	}
 	

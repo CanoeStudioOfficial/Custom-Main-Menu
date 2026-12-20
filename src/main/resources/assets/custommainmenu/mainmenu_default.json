@@ -114,7 +114,8 @@
             "posY" : 132,
             "width" : 20,
             "height" : 20,
-            "texture" : "custommainmenu:textures/gui/buttons.png",
+            "texture" : "custommainmenu:textures/gui/buttons/refresh_normal.png",
+            "hoverTexture" : "custommainmenu:textures/gui/buttons/refresh_hover.png",
             "action" : 
             {
                 "type" : "refresh"

@@ -49,7 +49,8 @@ public class Config
 
 	public GuiCustom getGUI(String name)
 	{
-		return guis.get(name).getCurrentGUI();
+		GuiEntry entry = guis.get(name);
+		return entry != null ? entry.getCurrentGUI() : null;
 	}
 
 	public void tick()

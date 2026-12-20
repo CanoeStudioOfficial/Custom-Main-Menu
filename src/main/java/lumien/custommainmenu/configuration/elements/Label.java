@@ -26,6 +26,9 @@ public class Label extends Element
 	
 	public ANCHOR anchor;
 
+	public float fadeInDelay;
+	public float fadeInDuration;
+
 	public Label(GuiConfig parent,String name, IText text, int posX, int posY, Alignment alignment, int color)
 	{
 		super(parent);

@@ -13,6 +13,7 @@ import lumien.custommainmenu.gui.GuiCustomButton;
 import lumien.custommainmenu.gui.GuiCustomWrappedButton;
 import lumien.custommainmenu.gui.GuiFakeMain;
 import lumien.custommainmenu.lib.Reference;
+import lumien.custommainmenu.util.WindowCustomizer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiMainMenu;
@@ -169,7 +170,15 @@ public class CMMEventHandler
 		if (event.phase == TickEvent.Phase.END)
 		{
 			if (CustomMainMenu.INSTANCE.config != null)
+			{
 				CustomMainMenu.INSTANCE.config.tick();
+
+				GuiCustom mainMenu = CustomMainMenu.INSTANCE.config.getGUI("mainmenu");
+				if (mainMenu != null)
+				{
+					WindowCustomizer.apply(mainMenu.guiConfig);
+				}
+			}
 		}
 	}
 }

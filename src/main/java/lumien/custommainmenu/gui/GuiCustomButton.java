@@ -25,8 +25,14 @@ public class GuiCustomButton extends GuiButton
 	ITexture texture;
 	int normalText;
 	int hoverText;
+	private final GuiCustom parentScreen;
 
 	public GuiCustomButton(int buttonId, Button b)
+	{
+		this(buttonId, b, null);
+	}
+
+	public GuiCustomButton(int buttonId, Button b, GuiCustom parentScreen)
 	{
 		super(buttonId, b.posX, b.posY, b.width, b.height, I18n.format(b.text.get(), new Object[0]));
 
@@ -34,6 +40,18 @@ public class GuiCustomButton extends GuiButton
 		this.normalText = b.normalTextColor;
 		this.hoverText = b.hoverTextColor;
 		this.b = b;
+		this.parentScreen = parentScreen;
+	}
+
+	@Override
+	public boolean mousePressed(Minecraft mc, int mouseX, int mouseY)
+	{
+		if (this.parentScreen != null && this.parentScreen.getFadeAlpha(b.fadeInDelay, b.fadeInDuration) < 1.0F)
+		{
+			return false;
+		}
+
+		return super.mousePressed(mc, mouseX, mouseY);
 	}
 
 	public void drawTooltip(Minecraft mc, int mouseX, int mouseY)
@@ -49,11 +67,13 @@ public class GuiCustomButton extends GuiButton
 	{
 		if (this.visible)
 		{
+			float fadeAlpha = this.parentScreen != null ? this.parentScreen.getFadeAlpha(b.fadeInDelay, b.fadeInDuration) : 1.0F;
+
 			if (this.b.name.equals("language") && this.texture == null)
 			{
 				mc.getTextureManager().bindTexture(GuiButton.BUTTON_TEXTURES);
-				GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-				boolean hovering = mouseX >= this.x && mouseY >= this.y && mouseX < this.x + this.width && mouseY < this.y + this.height;
+				GlStateManager.color(1.0F, 1.0F, 1.0F, fadeAlpha);
+				boolean hovering = fadeAlpha >= 1.0F && mouseX >= this.x && mouseY >= this.y && mouseX < this.x + this.width && mouseY < this.y + this.height;
 				int k = 106;
 
 				if (hovering)
@@ -62,12 +82,13 @@ public class GuiCustomButton extends GuiButton
 				}
 
 				this.drawTexturedModalRect(this.x, this.y, 0, k, this.width, this.height);
+				GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
 				return;
 			}
 			FontRenderer fontrenderer = mc.fontRenderer;
-			GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+			GlStateManager.color(1.0F, 1.0F, 1.0F, fadeAlpha);
 
-			boolean newHovered = mouseX >= this.x && mouseY >= this.y && mouseX < this.x + this.width && mouseY < this.y + this.height;
+			boolean newHovered = fadeAlpha >= 1.0F && mouseX >= this.x && mouseY >= this.y && mouseX < this.x + this.width && mouseY < this.y + this.height;
 
 			if (newHovered && !this.hovered && b.hoverSound != null)
 			{
@@ -80,11 +101,34 @@ public class GuiCustomButton extends GuiButton
 			GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
 			GlStateManager.blendFunc(770, 771);
 
-			if (this.texture != null)
-			{
-				texture.bind();
+			boolean separateTextures = b.hoverTexture != null || b.disabledTexture != null;
+			ITexture stateTexture = this.texture;
 
-				RenderUtil.drawPartialImage(this.x, this.y, 0, (k - 1) * b.imageHeight, b.width, b.height, b.imageWidth, b.imageHeight);
+			if (separateTextures)
+			{
+				if (!this.enabled && b.disabledTexture != null)
+				{
+					stateTexture = b.disabledTexture;
+				}
+				else if (this.enabled && this.hovered && b.hoverTexture != null)
+				{
+					stateTexture = b.hoverTexture;
+				}
+			}
+
+			if (stateTexture != null)
+			{
+				stateTexture.bind();
+
+				if (separateTextures)
+				{
+					RenderUtil.drawCompleteImage(this.x, this.y, b.width, b.height);
+				}
+				else
+				{
+					int frame = k == 0 ? 2 : k - 1;
+					RenderUtil.drawPartialImage(this.x, this.y, 0, frame * b.imageHeight, b.width, b.height, b.imageWidth, b.imageHeight);
+				}
 			}
 			else
 			{
@@ -109,7 +153,19 @@ public class GuiCustomButton extends GuiButton
 				l = hoverText;
 			}
 			
-			this.drawCenteredString(fontrenderer, hovered ? I18n.format(StringReplacer.replacePlaceholders(b.hoverText.get()), new Object[0]) : I18n.format(StringReplacer.replacePlaceholders(b.text.get()), new Object[0]), this.x + this.width / 2 + b.textOffsetX, this.y + (this.height - 8) / 2 + b.textOffsetY, l, b.shadow);
+			int alpha = (int) (fadeAlpha * 255.0F + 0.5F);
+			if (alpha > 255)
+			{
+				alpha = 255;
+			}
+
+			if (alpha > 0)
+			{
+				int textColor = (l & 0xFFFFFF) | (alpha << 24);
+				this.drawCenteredString(fontrenderer, hovered ? I18n.format(StringReplacer.replacePlaceholders(b.hoverText.get()), new Object[0]) : I18n.format(StringReplacer.replacePlaceholders(b.text.get()), new Object[0]), this.x + this.width / 2 + b.textOffsetX, this.y + (this.height - 8) / 2 + b.textOffsetY, textColor, b.shadow);
+			}
+
+			GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
 		}
 	}
 

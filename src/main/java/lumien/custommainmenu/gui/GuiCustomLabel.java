@@ -91,6 +91,23 @@ public class GuiCustomLabel extends Gui
 
 	public void drawLabel(Minecraft mc, int mouseX, int mouseY)
 	{
+		float fadeAlpha = parent != null ? parent.getFadeAlpha(text.fadeInDelay, text.fadeInDuration) : 1.0F;
+
+		if (fadeAlpha <= 0.0F)
+		{
+			hovered = false;
+			return;
+		}
+
+		int alpha = (int) (fadeAlpha * 255.0F + 0.5F);
+		if (alpha > 255)
+		{
+			alpha = 255;
+		}
+
+		int normalColor = (text.color & 0xFFFFFF) | (alpha << 24);
+		int hoverColor = (text.hoverColor & 0xFFFFFF) | (alpha << 24);
+
 		if (text.fontSize != 1F)
 		{
 			GlStateManager.translate(posX, posY, 0);
@@ -100,7 +117,7 @@ public class GuiCustomLabel extends Gui
 
 		String toDraw = hovered ? text.hoverText.get() : text.text.get();
 
-		boolean newHovered = isMouseAboveLabel(mouseX, mouseY);
+		boolean newHovered = fadeAlpha >= 1.0F && isMouseAboveLabel(mouseX, mouseY);
 
 		if (newHovered && !hovered && text.hoverSound != null)
 		{
@@ -123,11 +140,11 @@ public class GuiCustomLabel extends Gui
 
 				if (hovered)
 				{
-					this.drawString(fontRendererObj, lineDraw, posX + offsetX, posY + modY, text.hoverColor);
+					this.drawString(fontRendererObj, lineDraw, posX + offsetX, posY + modY, hoverColor);
 				}
 				else
 				{
-					this.drawString(fontRendererObj, lineDraw, posX + offsetX, posY + modY, text.color);
+					this.drawString(fontRendererObj, lineDraw, posX + offsetX, posY + modY, normalColor);
 				}
 
 				modY += fontRendererObj.FONT_HEIGHT;
@@ -142,11 +159,11 @@ public class GuiCustomLabel extends Gui
 
 			if (hovered)
 			{
-				this.drawString(fontRendererObj, toDraw, posX + offsetX, posY, text.hoverColor);
+				this.drawString(fontRendererObj, toDraw, posX + offsetX, posY, hoverColor);
 			}
 			else
 			{
-				this.drawString(fontRendererObj, toDraw, posX + offsetX, posY, text.color);
+				this.drawString(fontRendererObj, toDraw, posX + offsetX, posY, normalColor);
 			}
 		}
 
@@ -223,6 +240,11 @@ public class GuiCustomLabel extends Gui
 
 	public void mouseClicked(int mouseX, int mouseY, int mouseButton)
 	{
+		if (parent != null && parent.getFadeAlpha(text.fadeInDelay, text.fadeInDuration) < 1.0F)
+		{
+			return;
+		}
+
 		boolean flag = isMouseAboveLabel(mouseX, mouseY);
 
 		if (flag && text.action != null)

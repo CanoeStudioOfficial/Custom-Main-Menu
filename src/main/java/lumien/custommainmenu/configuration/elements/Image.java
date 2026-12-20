@@ -23,6 +23,9 @@ public class Image extends Element
 	public boolean ichBinEineSlideshow;
 	public Slideshow slideShow;
 
+	public float fadeInDelay;
+	public float fadeInDuration;
+
 	public Image(GuiConfig parent,int posX, int posY, int width, int height, Alignment alignment)
 	{
 		super(parent);
